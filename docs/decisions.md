@@ -24,3 +24,27 @@ psycopg accepts several statements in one call only when no parameters are passe
 ## 5. Controls run with the attacks
 Each attack in `prove.py` is repeated with the real protection in place: a login without write access, and a
 sandbox with no secret in it. If the attack still worked, or the control never could, the result would mean nothing.
+
+## 6. Only MCP 2026-07-28
+Claude Code speaks it over HTTP from 2.1.323, and the official Inspector does when asked to. That is enough real
+clients, so the older `initialize` handshake isn't supported: a second protocol would double what has to be attacked and
+tested. Older clients get an error naming the version to use. Revisit if a client that matters can't connect.
+
+## 7. Standard library only, one JSON reply per request
+No SDK, no web framework, no streaming. The server is small enough to read in one sitting, which matters more here than
+features. It offers tools only: no prompts, resources, sampling or logging.
+
+## 8. Stricter than the specification where two readers could disagree
+Repeated routing headers and duplicate JSON keys are refused. A proxy might check one copy while the server runs the
+other. The specification already requires headers and body to match, for the same reason.
+
+## 9. What "passes conformance" means here
+`make conformance` runs 7 scenarios from the official suite, version 0.2.0. Six are among
+the 37 it requires of a server with every feature. The seventh, header validation, it runs but doesn't score yet. 7 single checks fail because this server lacks the feature they test, and `conformance-baseline.yml` names
+each one with its reason. Two scenarios need tools with fixed names, so they run on the same protocol code with
+diagnostic tools added. This is not full conformance, and shouldn't be described as such.
+
+## 10. Not built yet
+There is no authentication: any program on the Mac can call the server while it runs. The specification also requires rate
+limits on tool calls. Both need to know who is calling, so they come with tokens in milestone 2, before any tool that can
+reach data.

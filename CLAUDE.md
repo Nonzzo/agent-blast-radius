@@ -21,5 +21,8 @@ work is done when its limits hold under attack and honest work still succeeds.
 - Python with uv. Check tool facts against current docs before depending on them.
 
 ## Commands
-`make test` (Mac only, nothing hostile), `make vm-up`, `make deploy`, `make check-vm`, `make prove`,
-`make vm-stop`, `make vm-destroy`
+- On the Mac, nothing hostile: `make test`, `make conformance`
+- VM: `make vm-up`, `make deploy`, `make check-vm`, `make vm-stop`, `make vm-destroy`
+- Milestone 0 attacks: `make prove`
+- MCP server in the VM: `make serve`, then `make check-client`. It shares a port with the attack target, so `make prove`
+  stops it.

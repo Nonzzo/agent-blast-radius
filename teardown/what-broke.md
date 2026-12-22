@@ -10,3 +10,7 @@ Append as it happens.
   words the refusal differently. The check now looks at what happened, not at the wording.
 - **A failed deploy looked like a success.** Piping `make deploy` into `tail` returned `tail`'s exit code, so the next
   step ran anyway.
+
+## Milestone 1
+- **Most of the official conformance suite doesn't apply.** 7 checks failed on the first run, all for features this server
+  doesn't have. Excusing whole scenarios would have hidden 25 checks that do apply, so each one is excused by name.
