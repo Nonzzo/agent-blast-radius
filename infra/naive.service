@@ -1,0 +1,13 @@
+[Unit]
+Description=Deliberately vulnerable tool server (attack VM only)
+After=postgresql.service
+
+[Service]
+User=toolsrv
+WorkingDirectory=/opt/blast
+ExecStart=/usr/bin/python3 -m naive.server
+EnvironmentFile=/etc/blast/fake.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+# Limits for the VM's sake, not a defence being measured.
+MemoryMax=512M
+TasksMax=64

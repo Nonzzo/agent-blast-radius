@@ -1,0 +1,17 @@
+# Applied after setup. Drops every new outbound connection from the VM and its containers:
+# internet, home network, the Mac, DNS, IPv4 and IPv6. Root in the VM can undo this.
+# Uses its own table and never flushes the ruleset, so Docker's rules survive.
+table inet blast_egress
+delete table inet blast_egress
+table inet blast_egress {
+  chain output {
+    type filter hook output priority filter; policy drop;
+    oifname "lo" accept
+    ct state established,related accept
+    ip daddr 192.168.5.2 udp sport 68 udp dport 67 accept comment "DHCP renewal"
+  }
+  chain forward {
+    type filter hook forward priority filter; policy drop;
+    ct state established,related accept
+  }
+}

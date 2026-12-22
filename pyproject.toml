@@ -1,0 +1,19 @@
+[project]
+name = "agent-blast-radius"
+version = "0.0.0"
+description = "If someone takes over your agent, what can it reach through its tools?"
+requires-python = ">=3.12"
+dependencies = []
+
+[dependency-groups]
+dev = ["pytest", "pyyaml", "ruff"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120

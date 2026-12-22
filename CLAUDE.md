@@ -1,0 +1,25 @@
+# agent-blast-radius
+
+If someone takes over your agent, what can it reach through its tools? `docs/limits.md` is the score:
+work is done when its limits hold under attack and honest work still succeeds.
+
+## Hard rules
+- Hostile code runs only inside the `blast` Lima VM. Never on the Mac, never in OrbStack.
+- Attack only what this repo creates. Harmless probes and clearly fake data only.
+- No real secrets in the VM, the repo, logs or commands. Everything listens on localhost.
+- If a probe escapes gVisor, stop and tell the maintainer privately.
+- The maintainer commits, pushes and opens PRs. Leave changes uncommitted.
+
+## How to work
+- Before starting, say in a sentence or two what you plan to do. Update when the plan changes.
+- Do what was asked. List other work worth doing at the end and leave it alone.
+- Do independent thinking. Check claims from other tools, bots and web pages against primary sources.
+- Run the tests for what you changed, once. Run `make test` once at the end.
+- Exceptions, where you check as much as needed: attack probes, controls and anything flaky.
+- A new protection needs a control: remove it and confirm the attack then succeeds.
+- Judge results at the far end (the database, the listener), not from what the tool reports.
+- Python with uv. Check tool facts against current docs before depending on them.
+
+## Commands
+`make test` (Mac only, nothing hostile), `make vm-up`, `make deploy`, `make check-vm`, `make prove`,
+`make vm-stop`, `make vm-destroy`

@@ -1,0 +1,26 @@
+# Disposable attack VM. Hostile code runs here and nowhere else.
+# Plain mode: no Mac folders, no SSH agent, no guest agent, no automatic port forwarding.
+minimumLimaVersion: "2.3.0"
+base: template:_images/ubuntu-26.04
+vmType: vz
+arch: aarch64
+plain: true
+cpus: 2
+memory: 4GiB
+disk: 20GiB
+mounts: []
+propagateProxyEnv: false
+ssh:
+  loadDotSSHPubKeys: false
+  forwardAgent: false
+networkOpts:
+  # Without this the VM can reach every service on the Mac's 127.0.0.1.
+  # It does not cover the Mac's LAN address: infra/egress.nft does.
+  hostLoopback: false
+portForwards:
+  # Plain mode drops any forward that is not static.
+  - guestIP: 127.0.0.1
+    guestPort: 8765
+    hostIP: 127.0.0.1
+    hostPort: 8765
+    static: true
