@@ -1,0 +1,13 @@
+# Checks that can't pass because the server doesn't have the feature. Named one by one, so any other
+# failure still fails the run. The suite also fails if an entry here starts passing.
+server:
+  # No tool needs a client capability such as sampling, so there is nothing to reject.
+  - server-stateless:sep-2575-server-rejects-undeclared-capability
+  - server-stateless:sep-2575-missing-capability-http-400
+  # Replies are single JSON objects. There is no stream and no MCP logging.
+  - server-stateless:sep-2575-http-server-no-independent-requests-on-stream
+  - server-stateless:sep-2575-server-no-log-without-loglevel
+  # Tools only: no prompts and no resources.
+  - caching:sep-2549-prompts-list-caching-hints
+  - caching:sep-2549-resources-list-caching-hints
+  - caching:sep-2549-resources-templates-list-caching-hints

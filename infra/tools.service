@@ -1,0 +1,16 @@
+[Unit]
+Description=MCP tool server
+# Both servers use the one forwarded port, so starting either stops the other.
+Conflicts=blast-naive.service
+
+[Service]
+User=toolsrv
+WorkingDirectory=/opt/blast
+ExecStart=/usr/bin/python3 -m toolserver
+Environment=PYTHONDONTWRITEBYTECODE=1
+MemoryMax=512M
+TasksMax=64
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
