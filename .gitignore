@@ -1,0 +1,28 @@
+# Private project context
+HANDOVER.md
+initial.md
+log.txt
+teardown/video-script.md
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+
+# Generated output
+*.log
+var/
+results/
+
+# Python
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+
+# Editors, OS and local settings
+.vscode/
+.idea/
+.DS_Store
+.claude/settings.local.json
