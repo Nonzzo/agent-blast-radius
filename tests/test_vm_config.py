@@ -4,7 +4,8 @@ from pathlib import Path
 
 import yaml
 
-CONFIG = yaml.safe_load((Path(__file__).parent.parent / "infra/vm.yaml").read_text())
+INFRA = Path(__file__).parent.parent / "infra"
+CONFIG = yaml.safe_load((INFRA / "vm.yaml").read_text())
 
 
 def test_vm_is_cut_off_from_the_mac():
@@ -23,3 +24,8 @@ def test_only_one_port_and_only_on_localhost():
 
 def test_agreed_size():
     assert (CONFIG["cpus"], CONFIG["memory"], CONFIG["disk"]) == (2, "4GiB", "20GiB")
+
+
+def test_the_firewall_is_loaded_before_any_step_that_can_fail():
+    script = (INFRA / "deploy.sh").read_text()
+    assert script.index("nft -f") < min(script.index(step) for step in ("useradd", "systemctl", "psql", "/opt/blast"))

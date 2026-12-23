@@ -1,0 +1,7 @@
+{
+  "resource": "http://127.0.0.1:8765/mcp",
+  "issuer": "https://issuer.invalid",
+  "public_key": "/etc/blast/issuer-public.pem",
+  "database": "hardened",
+  "customers": {"acme-fake": "c_7f31", "globex-fake": "c_b2d9"}
+}

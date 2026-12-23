@@ -14,7 +14,9 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from toolserver.__main__ import make_server
-from toolserver.tools import TOOLS, Tool, ToolError
+from toolserver.auth import Auth, Caller
+from toolserver.limits import RateLimit
+from toolserver.tools import ECHO, Tool, ToolError
 
 SUITE = "@modelcontextprotocol/conformance@0.2.0"
 REAL = ["server-stateless", "tools-list", "caching", "dns-rebinding-protection", "http-header-validation"]
@@ -22,19 +24,28 @@ BASELINE = Path(__file__).with_name("conformance-baseline.yml")
 WITH_DIAGNOSTIC_TOOLS = ["tools-call-simple-text", "tools-call-error"]
 
 
-def fail(_arguments: dict) -> str:
+class NoTokens(Auth):
+    """The suite can't send a token, so this copy lets everyone in. The real server has no such switch."""
+
+    def authenticate(self, headers) -> Caller:
+        return Caller("conformance", "none", "none", frozenset({"echo"}), "none")
+
+
+def fail(_arguments, _call) -> str:
     raise ToolError("This tool intentionally returns an error for testing")
 
 
 EMPTY = {"type": "object", "additionalProperties": False}
 DIAGNOSTIC = (
-    Tool("test_simple_text", "Conformance fixture.", EMPTY, lambda _: "This is a simple text response for testing."),
-    Tool("test_error_handling", "Conformance fixture.", EMPTY, fail),
+    Tool("test_simple_text", "Conformance fixture.", "echo", EMPTY,
+         lambda _arguments, _call: "This is a simple text response for testing."),
+    Tool("test_error_handling", "Conformance fixture.", "echo", EMPTY, fail),
 )
 
 
 def start(tools) -> str:
-    server = make_server(0, tools)
+    server = make_server(0, tools, NoTokens("", "", "", {}), audit=lambda _line: None,
+                         rate=RateLimit(per_minute=60_000, burst=1000))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return f"http://127.0.0.1:{server.server_port}/mcp"
 
@@ -48,7 +59,7 @@ def run(scenario: str, url: str, folder: str) -> subprocess.CompletedProcess:
 
 
 def main() -> int:
-    real, diagnostic = start(TOOLS), start((*TOOLS, *DIAGNOSTIC))
+    real, diagnostic = start((ECHO,)), start((ECHO, *DIAGNOSTIC))
     jobs = [(name, real) for name in REAL] + [(name, diagnostic) for name in WITH_DIAGNOSTIC_TOOLS]
     failed = 0
     with tempfile.TemporaryDirectory() as folder, ThreadPoolExecutor(max_workers=4) as pool:

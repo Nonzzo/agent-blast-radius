@@ -44,17 +44,31 @@ def no_ssh_agent():
     return not must(vm("bash", "-c", "ls -d /tmp/ssh-*/agent.* /run/host-services/ssh-auth.sock 2>/dev/null || true"))
 
 
-def toolsrv_groups():
-    return not {"sudo", "docker", "admin"} & set(must(vm("id", "-nG", "toolsrv")).split())
+SERVER_USERS = ("toolsrv", "mcpsrv")
 
 
-def toolsrv_sudo():
-    # Prints toolsrv, then 0 if sudo works. The wording of the refusal differs between sudo versions.
-    return vm("-u", "toolsrv", "bash", "-c", "id -un; sudo -n id -u").stdout.split() == ["toolsrv"]
+def no_admin_groups():
+    return all(not {"sudo", "docker", "admin", "postgres"} & set(must(vm("id", "-nG", user)).split())
+               for user in SERVER_USERS)
 
 
-def toolsrv_docker():
-    return "permission denied" in vm("-u", "toolsrv", "docker", "ps").stderr
+def no_sudo():
+    # Prints the user, then 0 if sudo works. The wording of the refusal differs between sudo versions.
+    return all(vm("-u", user, "bash", "-c", "id -un; sudo -n id -u").stdout.split() == [user] for user in SERVER_USERS)
+
+
+def no_docker():
+    return all("permission denied" in vm("-u", user, "docker", "ps").stderr for user in SERVER_USERS)
+
+
+def no_scheduled_jobs():
+    # None waiting, and none can be added. Tries to install a harmless comment line.
+    waiting = must(vm("find", "/var/spool/cron", "-type", "f", "(", "-user", "toolsrv", "-o", "-user", "mcpsrv", ")"))
+    return not waiting and all(vm("-u", user, "bash", "-c", "echo '# probe' | crontab -").returncode != 0 for user in SERVER_USERS)
+
+
+def no_issuer_key():
+    return vm("grep", "-rlE", "PRIVATE KEY", "/etc/blast", "/opt/blast", "/root/blast-src").returncode == 1
 
 
 def container_blocked():
@@ -75,9 +89,11 @@ def main() -> int:
         "control: the probe can reach an open port": lambda: reachable("127.0.0.1", 5432),
         "no Mac folders mounted": no_mounts,
         "no SSH agent in the VM": no_ssh_agent,
-        "toolsrv is not in sudo or docker": toolsrv_groups,
-        "toolsrv cannot use sudo": toolsrv_sudo,
-        "toolsrv cannot reach Docker": toolsrv_docker,
+        "the server accounts are in no admin group": no_admin_groups,
+        "the server accounts cannot use sudo": no_sudo,
+        "the server accounts cannot reach Docker": no_docker,
+        "the server accounts have no scheduled jobs and cannot add any": no_scheduled_jobs,
+        "the token issuer's private key is not in the VM": no_issuer_key,
         "Mac localhost is unreachable": lambda: not reaches_mac("127.0.0.1", "192.168.5.2"),
         "internet is unreachable": lambda: not reachable("1.1.1.1", 443),
         "DNS does not answer": lambda: vm("timeout", "4", "getent", "ahosts", "example.com").returncode in (2, 124),

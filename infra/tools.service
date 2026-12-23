@@ -1,16 +1,23 @@
 [Unit]
 Description=MCP tool server
+After=postgresql.service
 # Both servers use the one forwarded port, so starting either stops the other.
 Conflicts=blast-naive.service
 
 [Service]
-User=toolsrv
+User=mcpsrv
 WorkingDirectory=/opt/blast
-ExecStart=/usr/bin/python3 -m toolserver
+ExecStart=/usr/bin/python3 -m toolserver /etc/blast/tools.json
 Environment=PYTHONDONTWRITEBYTECODE=1
-MemoryMax=512M
-TasksMax=64
+MemoryMax=1G
+OOMPolicy=continue
+# 64 connections, the main thread and the query workers
+TasksMax=96
 NoNewPrivileges=yes
+CapabilityBoundingSet=
 ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes
+# Never drop audit lines when there are many. The server limits the ones anybody can cause.
+LogRateLimitIntervalSec=0
+RestrictAddressFamilies=AF_UNIX AF_INET

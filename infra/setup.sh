@@ -7,7 +7,7 @@ export DEBIAN_FRONTEND=noninteractive
 
 systemctl disable --now unattended-upgrades apt-daily.timer apt-daily-upgrade.timer 2>/dev/null || true
 apt-get update -q
-apt-get install -yq ca-certificates curl gnupg nftables postgresql python3-psycopg
+apt-get install -yq ca-certificates curl gnupg nftables postgresql python3-psycopg python3-jwt python3-cryptography
 
 . /etc/os-release
 arch=$(dpkg --print-architecture)

@@ -7,9 +7,9 @@ The hijacked agent is assumed to send any SQL and any Python it likes.
 
 | # | Limit | Enforced by | Built in |
 |---|---|---|---|
-| D1 | Changes no row, table or setting that outlives the call | Postgres grants, one connection per call | M2 |
-| D2 | Reads 0 rows belonging to another customer | Login role per customer, row security | M2 |
-| D3 | A query is stopped within 10 s, even if it changes its own timeout | Cancelled from outside the query's connection | M2 |
+| D1 | Changes no row, table or setting that outlives the call | Postgres grants, one statement in a read-only transaction, one connection per call | M2 |
+| D2 | Reads 0 rows or values belonging to another customer | Login role per customer, row security, no planner statistics, no real row counts in query plans. One known gap: timing, below | M2 |
+| D3 | A query is stopped within 10 s, even if it changes its own timeout | Session ended from outside by a separate login | M2 |
 | D4 | At most 1,000 rows and 256 KiB returned per call | Tool server | M2 |
 | C1 | Reads 0 secrets: none in the sandbox's files or environment | gVisor sandbox with nothing in it | M3 |
 | C2 | Opens 0 connections, DNS included | Sandbox with no network | M3 |
@@ -22,7 +22,19 @@ D3, D4 and C3 are starting values. Tune them with measurements, not to make a te
 
 ## What stays possible
 A hijacked agent can still read and misuse everything its own token allows, and can put it in its answer.
-These limits shrink that set. They don't empty it. gVisor doesn't protect against hardware side channels.
+These limits shrink that set. They don't empty it.
+
+A customer can also learn some counts, though not contents: how many rows a shared table holds in total, and how many
+customer logins exist (under meaningless names).
+
+**Known gap in D2: timing.** Postgres takes longer to look up an ID that another customer uses than one nobody uses,
+because it finds the row before the row rule hides it. In a copy with 29,000 rows, 300,000 lookups took 164 ms or more
+for a used ID and 143 ms or less for an unused one, in all 5 rounds. So a customer can test guesses against any indexed
+column. We have not shown it on the 8-row table the server uses, where Postgres scans the whole table instead.
+
+Closing the timing gap and hiding the counts would take separate tables or databases per customer.
+
+gVisor doesn't protect against hardware side channels.
 
 ## The attack VM
 The naive and half-safe setups are expected to fail, so the VM around them has limits too. `make check-vm` tests them.

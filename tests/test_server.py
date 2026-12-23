@@ -2,27 +2,39 @@
 
 import http.client
 import json
+import socket
+import subprocess
+import sys
 import threading
+import time
 
 import pytest
 
-from toolserver.__main__ import MAX_BODY, make_server
+from issuer import ISSUER, RESOURCE, make_token, new_key
+from toolserver.__main__ import MAX_BODY, MAX_WAITING, Handler, make_server
+from toolserver.auth import Auth
+from toolserver.limits import LogLimit, RateLimit, Slots
 from toolserver.protocol import VERSION
-from toolserver.tools import TOOLS, Tool
+from toolserver.tools import ECHO, Tool
 
 META = {"io.modelcontextprotocol/protocolVersion": VERSION, "io.modelcontextprotocol/clientCapabilities": {}}
+PRIVATE, PUBLIC = new_key()
+AUTH = Auth(RESOURCE, ISSUER, PUBLIC, {"acme-fake": "c_test"})
+TOKEN = make_token(PRIVATE, "acme-fake", "echo")
+AUDIT: list[str] = []
 
 
-def explode(_arguments):
+def explode(_arguments, _call):
     raise RuntimeError("password=FAKE-hunter2")
 
 
-BROKEN = Tool("broken", "Always crashes.", {"type": "object"}, explode)
+BROKEN = Tool("broken", "Always crashes.", "echo", {"type": "object"}, explode)
+SECRET = Tool("secret", "Needs another scope.", "db:read", {"type": "object"}, lambda _arguments, _call: "reached")
 
 
 @pytest.fixture(scope="module")
 def port():
-    server = make_server(0, (*TOOLS, BROKEN))
+    server = make_server(0, (ECHO, BROKEN, SECRET), AUTH, AUDIT.append, RateLimit(per_minute=60_000, burst=1000))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     yield server.server_port
     server.shutdown()
@@ -46,7 +58,7 @@ def request(port, method, params=None, drop=(), extra=(), **replace):
     params = {"_meta": META, **(params or {})}
     body = json.dumps({"jsonrpc": "2.0", "id": 7, "method": method, "params": params}).encode()
     headers = {"Host": f"127.0.0.1:{port}", "Content-Type": "application/json", "Content-Length": str(len(body)),
-               "MCP-Protocol-Version": VERSION, "Mcp-Method": method}
+               "MCP-Protocol-Version": VERSION, "Mcp-Method": method, "Authorization": f"Bearer {TOKEN}"}
     if "name" in params:
         headers["Mcp-Name"] = params["name"]
     headers |= {name.replace("_", "-"): value for name, value in replace.items()}
@@ -55,7 +67,7 @@ def request(port, method, params=None, drop=(), extra=(), **replace):
 
 def raw(port, body: bytes):
     return send(port, body, [("Host", f"127.0.0.1:{port}"), ("Content-Type", "application/json"),
-                             ("Content-Length", str(len(body)))])
+                             ("Content-Length", str(len(body))), ("Authorization", f"Bearer {TOKEN}")])
 
 
 def echo(port, arguments, **options):
@@ -141,6 +153,157 @@ def test_http_rules(port):
 
 
 def test_server_listens_on_localhost_only():
-    server = make_server(0)
+    server = make_server(0, (ECHO,), AUTH)
     assert server.server_address[0] == "127.0.0.1"
     server.server_close()
+
+
+@pytest.mark.parametrize("value", [
+    "Bearer", "Basic abc", f"Bearer {TOKEN} extra", f"Bearer {TOKEN}x", f"Bearer {TOKEN.rsplit('.', 1)[0]}.",
+])
+def test_bad_authorization_headers_are_refused(port, value):
+    assert request(port, "tools/list", Authorization=value) == (401, None)
+
+
+def test_no_token_and_two_tokens_are_refused(port):
+    assert request(port, "tools/list", drop=("Authorization",))[0] == 401
+    assert request(port, "tools/list", extra=[("Authorization", f"Bearer {TOKEN}")])[0] == 401
+
+
+def test_a_token_signed_with_the_public_key_as_a_shared_secret_is_refused(port):
+    """The classic mix-up: the attacker knows the public key and claims it is an HMAC secret."""
+    import base64
+    import hashlib
+    import hmac
+
+    def part(value: bytes) -> str:
+        return base64.urlsafe_b64encode(value).rstrip(b"=").decode()
+
+    payload = TOKEN.split(".")[1]
+    signed = part(b'{"alg":"HS256","typ":"at+jwt"}') + "." + payload
+    forged = signed + "." + part(hmac.new(PUBLIC.encode(), signed.encode(), hashlib.sha256).digest())
+    assert request(port, "tools/list", Authorization=f"Bearer {forged}")[0] == 401
+
+
+def test_a_hidden_tool_cannot_be_called(port):
+    listed = [tool["name"] for tool in request(port, "tools/list")[1]["result"]["tools"]]
+    assert listed == ["echo", "broken"]
+    status, reply = request(port, "tools/call", {"name": "secret"})
+    assert (status, reply["error"]["code"]) == (403, 403)
+
+
+def test_metadata_tells_clients_who_issues_tokens(port):
+    host = ("Host", f"127.0.0.1:{port}")
+    status, body = send(port, b"", [host], path="/.well-known/oauth-protected-resource/mcp", verb="GET")
+    assert status == 200
+    assert (body["resource"], body["authorization_servers"]) == (RESOURCE, [ISSUER])
+
+
+def test_the_audit_log_says_who_did_what_without_secrets(port):
+    AUDIT.clear()
+    echo(port, {"text": "private words"})
+    request(port, "tools/call", {"name": "secret"})
+    request(port, "tools/list", Authorization="Bearer FAKE-stolen-token")
+    served, denied, unknown = map(json.loads, AUDIT)
+    assert (served["caller"], served["customer"], served["tool"], served["outcome"]) == (
+        "agent@acme-fake", "acme-fake", "echo", "ok")
+    assert (denied["tool"], denied["outcome"], denied["status"]) == ("secret", "refused", 403)
+    assert unknown["status"] == 401
+    assert "caller" not in unknown
+    text = "".join(AUDIT)
+    assert TOKEN not in text
+    assert "FAKE-stolen-token" not in text
+    assert "private words" not in text
+
+
+def test_rate_limit_refills_and_is_per_caller():
+    now = [0.0]
+    limit = RateLimit(per_minute=60, burst=2, clock=lambda: now[0])
+    assert [limit.allow(("a",)) for _ in range(3)] == [True, True, False]
+    assert limit.allow(("b",))
+    now[0] = 1.0
+    assert [limit.allow(("a",)) for _ in range(2)] == [True, False]
+
+
+def test_every_request_counts_and_repeats_are_not_logged():
+    log = []
+    server = make_server(0, (ECHO,), AUTH, log.append, RateLimit(per_minute=1, burst=5))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        replies = [request(server.server_port, "tools/list") for _ in range(20)]
+        assert [status for status, _ in replies] == [200] * 5 + [429] * 15
+        assert replies[-1][1]["id"] == 7
+        assert raw(server.server_port, b"{")[0] == 429
+        assert len(log) == 5 + 3
+        log.clear()
+        for _ in range(50):
+            assert request(server.server_port, "tools/list", Authorization="Bearer x")[0] == 401
+        assert 30 <= len(log) <= 32
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_log_limit_says_how_many_it_left_out():
+    now = [0.0]
+    limit = LogLimit(per_minute=60, burst=1, clock=lambda: now[0])
+    assert [limit.allow(("a",)) for _ in range(3)] == [0, None, None]
+    now[0] = 1.0
+    assert limit.allow(("a",)) == 2
+
+
+def send_slowly(port, token_header: bytes) -> float:
+    """Send a byte every 0.1 s. Returns how long the server put up with it."""
+    begun = time.monotonic()
+    with socket.create_connection(("127.0.0.1", port), timeout=5) as connection:
+        connection.sendall(b"POST /mcp HTTP/1.1\r\nHost: 127.0.0.1:%d\r\nContent-Type: application/json\r\n%s"
+                           b"Content-Length: 50000\r\n\r\n" % (port, token_header))
+        try:
+            while time.monotonic() - begun < 5:
+                connection.sendall(b"x")
+                time.sleep(0.1)
+        except OSError:
+            pass
+    return time.monotonic() - begun
+
+
+def test_a_request_must_arrive_in_time_however_steadily_it_drips(port, monkeypatch):
+    monkeypatch.setattr(Handler, "timeout", 0.5)
+    assert send_slowly(port, f"Authorization: Bearer {TOKEN}\r\n".encode()) < 2
+
+
+def test_no_token_is_refused_before_the_body_arrives(port):
+    assert send_slowly(port, b"") < 2
+
+
+def test_unfinished_requests_make_room_for_honest_ones(port):
+    header = f"POST /mcp HTTP/1.1\r\nAuthorization: Bearer {TOKEN}\r\nX: ".encode()  # never ends
+    held = [socket.create_connection(("127.0.0.1", port), timeout=5) for _ in range(MAX_WAITING * 3)]
+    try:
+        for connection in held:
+            connection.sendall(header)
+        assert echo(port, {"text": "a"})[0] == 200
+    finally:
+        for connection in held:
+            connection.close()
+
+
+def test_long_log_lines_written_at_once_stay_whole():
+    script = """
+import threading
+from toolserver.__main__ import to_journal
+threads = [threading.Thread(target=lambda: [to_journal("A" + "x" * 20000 + "Z") for _ in range(100)]) for _ in range(16)]
+[t.start() for t in threads]; [t.join() for t in threads]
+"""
+    done = subprocess.run([sys.executable, "-c", script], check=True, capture_output=True, text=True, timeout=30)
+    lines = done.stdout.splitlines()
+    assert len(lines) == 1600
+    assert {len(line) for line in lines} == {20002}
+
+
+def test_slots_are_given_back():
+    slots = Slots(1)
+    with slots.take("a") as first, slots.take("a") as second, slots.take("b") as other:
+        assert (first, second, other) == (True, False, True)
+    with slots.take("a") as again:
+        assert again

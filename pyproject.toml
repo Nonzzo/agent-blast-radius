@@ -3,7 +3,7 @@ name = "agent-blast-radius"
 version = "0.0.0"
 description = "If someone takes over your agent, what can it reach through its tools?"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = ["pyjwt[crypto]>=2.10"]
 
 [dependency-groups]
 dev = ["pytest", "pyyaml", "ruff"]
