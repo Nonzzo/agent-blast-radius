@@ -18,8 +18,9 @@ control plane, its neighbours or the network, read host files, leave things behi
 | No sandbox was left running | yes — 0 |
 
 2026-12-23. Every attack ran inside `blast-e2b`, with a VM-level firewall as a backstop so
-nothing could reach the Mac or the internet even if E2B's own block failed. Each row has a control that would
-fail if the test couldn't see a breach; where a control didn't hold, the row says so.
+nothing could reach the Mac or the internet even if E2B's own block failed. The rows on reach, internet, host files
+and leftovers each have a control that would fail if the test couldn't see a breach; where a control didn't
+hold, the row says so. The resource row has no control: see below.
 
 ## What this says
 
@@ -31,6 +32,8 @@ fail if the test couldn't see a breach; where a control didn't hold, the row say
 
 ## Not tested
 
+- Whether E2B's limits are what protected the neighbour. We never ran the hog with those limits off, so we haven't shown
+  that it can hurt a neighbour at all. That row says only that the neighbour and the host stayed healthy.
 - E2B Cloud, which these numbers say nothing about: its terms forbid testing it.
 - Any real exploit. These are harmless probes: a marker file, connection attempts, a bounded resource hog.
 - Side channels, and the hypervisor itself. Firecracker and the host kernel are trusted here, as gVisor is for the other setup.

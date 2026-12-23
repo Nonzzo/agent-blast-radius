@@ -186,11 +186,11 @@ Decision 33 holds for E2B Cloud: its terms forbid testing its service. E2B Embed
 (`github.com/e2b-dev/runtime`), self-hosted in the `blast-e2b` VM with no E2B account, so the ban doesn't reach it, the way it
 doesn't reach gVisor. A microVM is meant to give root inside the guest, so "contained" is not "no root": it is that the guest
 can't reach the host, its control plane, its neighbours or the network, can't read host files or the raw disk, leaves nothing
-behind, and can't starve a neighbour. `e2b_attack.py` runs the same families as the gVisor code tool and judges at the far end.
+behind, and can't starve a neighbour (the one test without a control). `e2b_attack.py` runs the same families as the gVisor code tool and judges at the far end.
 
 ## 35. A VM-level firewall is both the safety net and the judge
 `connect()` from a sandbox with internet off returns success: E2B's egress proxy terminates the handshake locally, so the tool
 can't tell contained from open. An nftables backstop in `blast-e2b` (its own table, dropping new outbound on `eth0` to anything
-but the Mac's gateway) does two jobs: nothing reaches the Mac or the internet even if E2B's block fails, and its drop counter is
+but the VM's own address) does two jobs: nothing reaches the Mac or the internet even if E2B's block fails, and its drop counter is
 the far-end judge — zero packets with internet off, non-zero with it on. We judge egress by bytes returned and that counter, not
 by `connect()`.
