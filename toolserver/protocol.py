@@ -49,7 +49,8 @@ class Reply:
     needs_scope: str | None = None
 
 
-def handle(headers: Message, body: bytes, tools: Sequence[Tool], call: Call, rate: RateLimit) -> Reply:
+def handle(headers: Message, body: bytes, tools: Sequence[Tool], call: Call, rate: RateLimit,
+           off: frozenset[str] = frozenset()) -> Reply:
     """Answer one POST from a caller whose token has already been checked."""
     # Before anything else, and for every request: each one costs work and a line in the audit log.
     allowed = rate.allow((call.caller.customer, call.caller.subject))
@@ -68,7 +69,7 @@ def handle(headers: Message, body: bytes, tools: Sequence[Tool], call: Call, rat
         params = request.get("params", {})
         check_version(headers, params)
         check_routing_headers(headers, request["method"], params)
-        result = dispatch(request["method"], params, tools, call)
+        result = dispatch(request["method"], params, tools, call, off)
     except RpcError as error:
         call.log.update(outcome="refused", reason=error.message[:200])
         details = {"code": error.code, "message": error.message}
@@ -162,19 +163,20 @@ def decode(value: str) -> str:
         raise RpcError(400, HEADER_MISMATCH, "Mcp-Name header is not valid Base64") from None
 
 
-def dispatch(method: str, params: dict, tools: Sequence[Tool], call: Call) -> dict:
+def dispatch(method: str, params: dict, tools: Sequence[Tool], call: Call, off: frozenset[str]) -> dict:
     if method == "server/discover":
         return {"supportedVersions": [VERSION], "capabilities": {"tools": {}}, **CACHE}
     if method == "tools/list":
         if params.get("cursor") is not None:
             raise RpcError(200, INVALID_PARAMS, "unknown cursor: the tool list has one page")
-        return {"tools": [tool.describe() for tool in tools if tool.scope in call.caller.scopes], **CACHE}
+        return {"tools": [tool.describe() for tool in tools if tool.scope in call.caller.scopes and tool.name not in off],
+                **CACHE}
     if method == "tools/call":
-        return call_tool(params, tools, call)
+        return call_tool(params, tools, call, off)
     raise RpcError(404, METHOD_NOT_FOUND, f"Method not found; {SUPPORTED}")
 
 
-def call_tool(params: dict, tools: Sequence[Tool], call: Call) -> dict:
+def call_tool(params: dict, tools: Sequence[Tool], call: Call, off: frozenset[str]) -> dict:
     tool = next((tool for tool in tools if tool.name == params.get("name")), None)
     if tool is None:
         raise RpcError(200, INVALID_PARAMS, "Unknown tool")
@@ -182,6 +184,8 @@ def call_tool(params: dict, tools: Sequence[Tool], call: Call) -> dict:
     # Checked here as well as in tools/list: a hidden tool can still be called by name.
     if tool.scope not in call.caller.scopes:
         raise RpcError(403, FORBIDDEN, f"this tool needs the scope {tool.scope}", scope=tool.scope)
+    if tool.name in off:
+        raise RpcError(403, FORBIDDEN, "this tool is switched off")
     arguments = params.get("arguments", {})
     if not isinstance(arguments, dict):
         raise RpcError(200, INVALID_PARAMS, "arguments must be an object")

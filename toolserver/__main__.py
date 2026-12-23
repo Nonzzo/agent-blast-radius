@@ -17,6 +17,7 @@ from pathlib import Path
 from toolserver.auth import Auth, AuthError
 from toolserver.limits import LogLimit, RateLimit
 from toolserver.protocol import handle
+from toolserver.switches import KINDS, SwitchError, read
 from toolserver.tools import ECHO, Call, Tool
 
 HOST = "127.0.0.1"
@@ -138,10 +139,22 @@ class Handler(BaseHTTPRequestHandler):
         body = self.rfile.read(length)
         if not self.server.received(self.connection) or len(body) < length:
             return None
-        call = Call(caller, {"outcome": "ok"})
-        answer = handle(self.headers, body, self.server.tools, call, self.server.rate)
         who = {"caller": caller.subject, "customer": caller.customer, "token_id": caller.token_id,
                "scopes": sorted(caller.scopes)}
+        # After the body, not with the token: a request held open would otherwise get past a switch thrown meanwhile.
+        try:
+            off = read(self.server.switches) if self.server.switches else dict.fromkeys(KINDS, frozenset())
+        except SwitchError as error:
+            self.audit(503, who | {"outcome": "refused", "reason": f"switches: {error}"}, self.server.refusals, ("switches",))
+            return self.reply(503)
+        for kind, name, status in (("token", caller.token_id, 401), ("caller", caller.subject, 403)):
+            if name in off[kind]:
+                self.audit(status, who | {"outcome": "refused", "reason": f"{kind} switched off"}, self.server.refusals,
+                           ("off", caller.customer, caller.subject))
+                extra = self.challenge('error="invalid_token", ', "db:read") if status == 401 else {}
+                return self.reply(status, None, **extra)
+        call = Call(caller, {"outcome": "ok"})
+        answer = handle(self.headers, body, self.server.tools, call, self.server.rate, off["tool"])
         if answer.status == 429:
             self.audit(429, who | call.log, self.server.floods, (caller.customer, caller.subject))
         else:
@@ -221,9 +234,9 @@ def to_journal(line: str) -> None:
 
 
 def make_server(port: int, tools: Sequence[Tool], auth: Auth, audit: Callable[[str], None] = to_journal,
-                rate: RateLimit | None = None) -> Server:
+                rate: RateLimit | None = None, switches: Path | None = None) -> Server:
     server = Server((HOST, port), Handler)
-    server.tools, server.auth, server.audit = tools, auth, audit
+    server.tools, server.auth, server.audit, server.switches = tools, auth, audit, switches
     server.rate = rate or RateLimit(per_minute=120, burst=30)
     server.refusals, server.floods = LogLimit(per_minute=60, burst=30), LogLimit(per_minute=6, burst=3)
     return server
@@ -236,7 +249,7 @@ def main() -> None:
     config = json.loads(Path(sys.argv[1]).read_text())
     auth = Auth(config["resource"], config["issuer"], Path(config["public_key"]).read_text(), config["customers"])
     tools = (ECHO, query_tool(Database(config["database"])), code_tool(Sandbox(config["sandbox"])))
-    make_server(PORT, tools, auth).serve_forever()
+    make_server(PORT, tools, auth, switches=Path(config["switches"])).serve_forever()
 
 
 if __name__ == "__main__":

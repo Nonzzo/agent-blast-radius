@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs as root inside the VM, from a folder holding naive/, toolserver/, sandbox/, infra/ and var/issuer-public.pem. Safe to repeat.
+# Runs as root inside the VM, from a folder holding naive/, toolserver/, sandbox/, monitor/, infra/ and var/issuer-public.pem. Safe to repeat.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # The firewall goes first: if a later step fails, the VM is already cut off.
@@ -7,14 +7,15 @@ install -m 0644 infra/egress.nft /etc/nftables.conf
 nft -f /etc/nftables.conf
 systemctl enable -q nftables
 
-install -d /opt/blast/naive /opt/blast/toolserver /opt/blast/sandbox
+install -d /opt/blast/naive /opt/blast/toolserver /opt/blast/sandbox /opt/blast/monitor
 # Hostile code in the attack target must not outlive it: a scheduled job could take the shared port later.
 echo root > /etc/cron.allow
 echo root > /etc/at.allow
 install -m 0644 naive/*.py /opt/blast/naive/
 install -m 0644 toolserver/*.py /opt/blast/toolserver/
 install -m 0644 sandbox/*.py /opt/blast/sandbox/
-install -m 0644 infra/blast-sandbox* /etc/systemd/system/
+install -m 0644 monitor/*.py /opt/blast/monitor/
+install -m 0644 infra/blast-sandbox* infra/blast-alerts.service /etc/systemd/system/
 install -m 0644 infra/seed.sql /opt/blast/seed.sql
 install -m 0644 infra/naive.service /etc/systemd/system/blast-naive.service
 install -m 0644 infra/tools.service /etc/systemd/system/blast-tools.service
@@ -38,6 +39,8 @@ systemctl restart systemd-journald
 
 install -m 0644 infra/tools.json infra/matrix.json /etc/blast/
 install -m 0644 var/issuer-public.pem /etc/blast/issuer-public.pem
+# Keeps what is switched off. A deploy must not let an attacker back in.
+python3 -I /opt/blast/monitor/switch.py init
 
 postgres=/etc/postgresql/18/main
 install -m 0640 -o postgres -g postgres infra/pg_hba_blast.conf $postgres/pg_hba_blast.conf
@@ -62,5 +65,8 @@ sudo -u postgres psql -q -v ON_ERROR_STOP=1 -d postgres -f /opt/blast/hardened.s
 sudo -u postgres psql -q -v ON_ERROR_STOP=1 -d postgres -c 'REVOKE ALL ON DATABASE lab FROM PUBLIC' -c 'GRANT CONNECT ON DATABASE lab TO toolsrv'
 sudo -u postgres psql -q -d postgres -v db=matrix_naive -v login=toolsrv -v rules=false -f /opt/blast/shared.sql
 sudo -u postgres psql -q -d postgres -v db=matrix_half -v login=halfsrv -v rules=true -f /opt/blast/shared.sql
+
+systemctl enable -q blast-alerts
+systemctl restart blast-alerts
 
 echo deployed

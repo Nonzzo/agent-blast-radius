@@ -1,0 +1,22 @@
+[Unit]
+Description=Raises alerts from the tool server's audit log
+# Never give up restarting: with this down, nobody is told anything.
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=/usr/bin/python3 -I /opt/blast/monitor/watch.py
+Restart=always
+RestartSec=1
+# May read logs, and nothing else.
+DynamicUser=yes
+SupplementaryGroups=systemd-journal
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+MemoryMax=128M
+TasksMax=16
+
+[Install]
+WantedBy=multi-user.target

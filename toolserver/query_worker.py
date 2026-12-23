@@ -42,7 +42,10 @@ def main() -> None:
         if status in (pq.ExecStatus.FATAL_ERROR, pq.ExecStatus.BAD_RESPONSE):
             state = result.error_field(pq.DiagnosticField.SQLSTATE) or b"unknown"
             message = result.error_field(pq.DiagnosticField.MESSAGE_PRIMARY) or b"query failed"
-            return finish(error=message.decode(errors="replace")[:500], code=state.decode(), done=True)
+            # Postgres gives this the same code as a typing mistake. For the audit log they are very different.
+            two = state == b"42601" and message.startswith(b"cannot insert multiple commands")
+            return finish(error=message.decode(errors="replace")[:500], code="two statements" if two else state.decode(),
+                          done=True)
         if status not in (pq.ExecStatus.SINGLE_TUPLE, pq.ExecStatus.TUPLES_OK, pq.ExecStatus.COMMAND_OK,
                           pq.ExecStatus.EMPTY_QUERY):
             return finish(error="this kind of statement is not supported", code="unsupported")
