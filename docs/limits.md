@@ -40,6 +40,14 @@ Closing the timing gap and hiding the counts would take separate tables or datab
 
 gVisor doesn't protect against hardware side channels.
 
+## Another sandbox: E2B Embed
+gVisor is one way to run the code tool; E2B Embed (Firecracker microVMs) is another. We self-host the open-source runtime and
+attack our own copy — never E2B Cloud. A microVM gives root inside the guest on purpose, so the boundary is the microVM, not the
+user. `docs/e2b-embed.md` is the score: the guest couldn't reach the host, its control plane, its neighbours or the network, read
+host files or the raw disk, leave anything for the next sandbox, or starve a neighbour. gVisor and E2B defend different things —
+gVisor also denies root and every capability inside the sandbox; E2B allows them and relies on the hypervisor. Neither covers what
+the agent's own token allows, above.
+
 ## The attack VM
 The naive and half-safe setups are expected to fail, so the VM around them has limits too. `make check-vm` tests them.
 

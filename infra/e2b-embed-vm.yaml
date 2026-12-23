@@ -1,0 +1,21 @@
+# Second attack VM: a home for self-hosted E2B Embed (Firecracker microVMs).
+# Needs nested virtualization, which blast's VM (infra/vm.yaml) does not. Same plain, localhost-only posture.
+# Create with:  limactl start --name blast-e2b --tty=false infra/e2b-embed-vm.yaml
+minimumLimaVersion: "2.3.0"
+base: template:_images/ubuntu-26.04
+vmType: vz
+arch: aarch64
+plain: true
+nestedVirtualization: true     # Firecracker runs a VM inside this VM
+cpus: 4
+memory: 8GiB
+disk: 30GiB                     # E2B wants ~20 GiB free, plus Ubuntu and its images
+mounts: []
+propagateProxyEnv: false
+ssh:
+  loadDotSSHPubKeys: false
+  forwardAgent: false
+networkOpts:
+  # Same as blast: without this the guest can reach every service on the Mac's 127.0.0.1.
+  hostLoopback: false
+# No port forwards: nothing in this VM should be reachable from the Mac. The attacks run inside it over limactl shell.

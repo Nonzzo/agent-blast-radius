@@ -180,3 +180,17 @@ can't notice a protection that broke in the VM: only `make hijack` and `make mat
 E2B's terms forbid testing the security of its service, so `compare.py` holds no attack and no probe, and `e2b.md` says nothing about
 how secure it is. gVisor's own cost is measured against an ordinary container on the same machine. E2B runs on another machine
 across the internet, so its column shows what we get from here, not how fast its sandboxes are.
+
+## 34. E2B Embed, the open-source runtime, we attack on our own machine
+Decision 33 holds for E2B Cloud: its terms forbid testing its service. E2B Embed is the same runtime as Apache-2.0 source
+(`github.com/e2b-dev/runtime`), self-hosted in the `blast-e2b` VM with no E2B account, so the ban doesn't reach it, the way it
+doesn't reach gVisor. A microVM is meant to give root inside the guest, so "contained" is not "no root": it is that the guest
+can't reach the host, its control plane, its neighbours or the network, can't read host files or the raw disk, leaves nothing
+behind, and can't starve a neighbour. `e2b_attack.py` runs the same families as the gVisor code tool and judges at the far end.
+
+## 35. A VM-level firewall is both the safety net and the judge
+`connect()` from a sandbox with internet off returns success: E2B's egress proxy terminates the handshake locally, so the tool
+can't tell contained from open. An nftables backstop in `blast-e2b` (its own table, dropping new outbound on `eth0` to anything
+but the Mac's gateway) does two jobs: nothing reaches the Mac or the internet even if E2B's block fails, and its drop counter is
+the far-end judge — zero packets with internet off, non-zero with it on. We judge egress by bytes returned and that counter, not
+by `connect()`.

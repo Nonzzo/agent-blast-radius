@@ -1,6 +1,6 @@
 VM := blast
 
-.PHONY: test conformance vm-up deploy check-vm prove serve check-client prove-db prove-code matrix hijack compare audit-log vm-stop vm-destroy
+.PHONY: test conformance vm-up deploy check-vm prove serve check-client prove-db prove-code matrix hijack compare attack-e2b vm-stop vm-destroy audit-log
 
 test:
 	uv run ruff check .
@@ -48,6 +48,11 @@ hijack:
 # gVisor and E2B Cloud on normal work. Needs `make serve` and E2B_API_KEY in .env. Under one US cent.
 compare:
 	uv run --group e2b python compare.py
+
+# The code-tool attacks against self-hosted E2B Embed, inside the blast-e2b VM. Never touches E2B Cloud. Free.
+# About 5 minutes; starts blast-e2b if it is stopped. Writes docs/e2b-embed.md and results/e2b-embed/observations.json.
+attack-e2b:
+	uv run python e2b_attack.py
 
 audit-log:
 	limactl shell --workdir / $(VM) sudo journalctl -u blast-tools -o cat -n 20 --no-pager
