@@ -1,0 +1,12 @@
+[Unit]
+Description=Hands code to a new sandbox launcher per connection
+
+[Socket]
+ListenStream=/run/blast-sandbox.sock
+# Only the tool server may connect. Whoever can connect can run code in a sandbox, and nothing else.
+SocketUser=mcpsrv
+SocketMode=0600
+Accept=yes
+MaxConnections=2
+# By default, 200 connections in 2 seconds would switch the socket off until someone restarts it.
+TriggerLimitIntervalSec=0

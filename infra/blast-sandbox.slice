@@ -1,0 +1,9 @@
+[Unit]
+Description=All sandboxes together
+
+[Slice]
+# The VM has 2 CPUs and 4 GiB. Some of both must be left for the server and the database.
+CPUQuota=150%
+CPUWeight=20
+MemoryMax=768M
+TasksMax=256

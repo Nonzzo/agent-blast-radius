@@ -37,3 +37,19 @@ Append as it happens.
 - **Hiding the number didn't hide the fact.** `EXPLAIN ANALYZE` showed which IDs another customer uses. We refused it, then
   measured the same lookups with a clock, and the IDs still showed. Row security on shared tables doesn't hide
   whether a row exists. That gap is open, and listed in `docs/limits.md`.
+
+## Milestone 3
+- **A setting called `pids-limit` didn't limit processes.** We had written "64 processes" as a limit. gVisor ran 500 threads under
+  it, but crashed at 24 processes. The VM was protected either way. Our description of the limit was wrong.
+- **Killing the launcher didn't stop the code.** The sandbox belongs to Docker, so it ran on without anyone watching it.
+- **The output limit had a second way out.** Replies were cut at 64 KiB while Docker's default log kept every byte on disk.
+- **Honest work broke first.** Code piped into Python has no file, so Python 3.14's process pools fail, in any container. The
+  attacks all passed while a normal program didn't.
+- **A control broke because it worked.** As root, `chroot` succeeded, and the rest of the probe could no longer find its files.
+- **Hostile code could make the log say it never ran.** By printing `docker: ` and exiting with 125 it looked like a failed
+  start. Two reviews found this separately. All our own checks had passed.
+- **Some of our checks claimed more than they showed.** "No Unix socket is reached" had never been seen to fail. When we
+  built the control, that failed too: an earlier DNS lookup hung until the listener had closed. We first blamed
+  AppArmor and wrote that down here before testing it. It was wrong.
+- **The sandbox knew the VM's DNS server and home network's search domain.** Docker copies them into every container,
+  even one without a network.

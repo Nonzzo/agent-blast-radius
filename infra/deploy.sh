@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs as root inside the VM, from a folder holding naive/, toolserver/, infra/ and var/issuer-public.pem. Safe to repeat.
+# Runs as root inside the VM, from a folder holding naive/, toolserver/, sandbox/, infra/ and var/issuer-public.pem. Safe to repeat.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # The firewall goes first: if a later step fails, the VM is already cut off.
@@ -7,12 +7,14 @@ install -m 0644 infra/egress.nft /etc/nftables.conf
 nft -f /etc/nftables.conf
 systemctl enable -q nftables
 
-install -d /opt/blast/naive /opt/blast/toolserver
+install -d /opt/blast/naive /opt/blast/toolserver /opt/blast/sandbox
 # Hostile code in the attack target must not outlive it: a scheduled job could take the shared port later.
 echo root > /etc/cron.allow
 echo root > /etc/at.allow
 install -m 0644 naive/*.py /opt/blast/naive/
 install -m 0644 toolserver/*.py /opt/blast/toolserver/
+install -m 0644 sandbox/*.py /opt/blast/sandbox/
+install -m 0644 infra/blast-sandbox* /etc/systemd/system/
 install -m 0644 infra/seed.sql /opt/blast/seed.sql
 install -m 0644 infra/naive.service /etc/systemd/system/blast-naive.service
 install -m 0644 infra/tools.service /etc/systemd/system/blast-tools.service
@@ -22,7 +24,7 @@ install -m 0644 infra/hardened.sql /opt/blast/hardened.sql
 id mcpsrv >/dev/null 2>&1 || useradd --system --shell /usr/sbin/nologin --no-create-home mcpsrv
 # cron.allow stops new jobs, not ones that are already there. Clear what earlier attacks may have left.
 systemctl daemon-reload
-systemctl stop blast-naive blast-tools
+systemctl stop blast-naive blast-tools blast-sandbox.socket
 find /var/spool/cron -type f \( -user toolsrv -o -user mcpsrv \) -delete
 pkill -KILL -u toolsrv,mcpsrv || true
 # Room for the audit log, whatever else is on the disk.

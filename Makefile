@@ -1,6 +1,6 @@
 VM := blast
 
-.PHONY: test conformance vm-up deploy check-vm prove serve check-client prove-db audit-log vm-stop vm-destroy
+.PHONY: test conformance vm-up deploy check-vm prove serve check-client prove-db prove-code audit-log vm-stop vm-destroy
 
 test:
 	uv run ruff check .
@@ -16,7 +16,7 @@ vm-up:
 
 deploy:
 	uv run python issuer.py --init
-	COPYFILE_DISABLE=1 tar --no-xattrs -cf - naive/*.py toolserver/*.py infra var/issuer-public.pem | limactl shell --workdir / $(VM) sudo sh -c 'rm -rf /root/blast-src && mkdir /root/blast-src && tar xf - -C /root/blast-src && bash /root/blast-src/infra/deploy.sh'
+	COPYFILE_DISABLE=1 tar --no-xattrs -cf - naive/*.py toolserver/*.py sandbox/*.py infra var/issuer-public.pem | limactl shell --workdir / $(VM) sudo sh -c 'rm -rf /root/blast-src && mkdir /root/blast-src && tar xf - -C /root/blast-src && bash /root/blast-src/infra/deploy.sh'
 
 check-vm:
 	uv run python check_vm.py
@@ -31,6 +31,9 @@ serve:
 
 prove-db:
 	uv run python prove_db.py
+
+prove-code:
+	uv run python prove_code.py
 
 audit-log:
 	limactl shell --workdir / $(VM) sudo journalctl -u blast-tools -o cat -n 20 --no-pager

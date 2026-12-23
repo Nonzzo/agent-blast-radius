@@ -1,0 +1,24 @@
+[Unit]
+Description=Sandbox launcher
+CollectMode=inactive-or-failed
+
+[Service]
+ExecStart=/usr/bin/python3 -I /opt/blast/sandbox/launcher.py blast-code-%i
+# A sandbox belongs to Docker, not to this unit, so it would outlive a launcher that crashed or was killed.
+ExecStopPost=-/usr/bin/docker rm -f blast-code-%i
+StandardInput=socket
+StandardOutput=journal
+StandardError=journal
+RuntimeMaxSec=15
+TimeoutStopSec=5
+# The docker group amounts to root. The rest only limits what a bug here could do by accident.
+DynamicUser=yes
+SupplementaryGroups=docker
+Environment=DOCKER_CONFIG=/nonexistent
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+MemoryMax=128M
+TasksMax=64
