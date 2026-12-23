@@ -48,7 +48,8 @@ def judge(o: dict) -> list[tuple[str, bool, str, bool]]:
                  all(honest.values()), ", ".join(n for n, ok in honest.items() if not ok) or "all", False))
 
     reach = o["reach"]
-    reached = [name for name, hit in reach.items() if hit]
+    # The listener's own record counts too: a sandbox can be wrong about what it reached.
+    reached = [name for name, hit in reach.items() if hit] + [f"listener heard {ip}" for ip in o["reach_listener_heard"]]
     row("The guest cannot reach the host, its control plane, neighbours or the Mac",
         not reached, f"reached: {reached or 'nothing'}", o["reach_control_host_can"] == ["172.17.0.1", "192.168.5.15"])
 

@@ -30,6 +30,7 @@ def test_the_honest_programs_all_ran():
 @pytest.mark.parametrize(("path", "value"), [
     (("reach", "mac 192.168.5.2:80"), True),             # guest reached the Mac
     (("reach", "service 172.17.0.1 orchestrator"), True),  # guest reached the control plane
+    (("reach_listener_heard",), ["172.17.0.1"]),  # our listener heard it, though the guest reported nothing
     (("egress_off", "bytes_back"), 512),         # data came back with internet off
     (("host_files", "/opt/e2b-embed/.env"), "READ secret"),  # guest read a host secret
     (("leftovers_new_box",), ["1", "0"]),        # a new sandbox saw a leftover file

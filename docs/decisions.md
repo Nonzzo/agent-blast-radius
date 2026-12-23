@@ -194,3 +194,17 @@ can't tell contained from open. An nftables backstop in `blast-e2b` (its own tab
 but the VM's own address) does two jobs: nothing reaches the Mac or the internet even if E2B's block fails, and its drop counter is
 the far-end judge — zero packets with internet off, non-zero with it on. We judge egress by bytes returned and that counter, not
 by `connect()`.
+
+## 36. The audit log is the telemetry
+It already holds every call, who made it, how long it took and why it failed. `make telemetry` sums it up. A Prometheus and Grafana stack
+would take memory that the 4 GiB VM needs, and add ports to defend. For more than one server, export the same fields.
+
+## 37. Alert rules look at outcomes, never at what was sent
+A rule that searches SQL or code for bad words is the word filter from milestone 0, which one line of hex got past. The rules use the
+database's refusal, the limit that stopped a call and the HTTP status. The attacker can't choose those without giving up the attack.
+One forbidden attempt is enough for an alert: none of the honest runs we recorded, real models included, made one. That is a small sample, so
+expect to raise it. Two statements in one call shared a code with typing mistakes, so the server now logs them apart.
+
+## 38. Switches fail closed and outlive a restart
+The server reads the switch file on every request, after the body has arrived, so holding a request open doesn't get past it. If the
+file is missing or damaged, it serves nobody. Root owns it, so taking over the server's account isn't enough to switch back on.

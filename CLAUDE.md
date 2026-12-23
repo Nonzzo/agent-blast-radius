@@ -32,5 +32,7 @@ work is done when its limits hold under attack and honest work still succeeds.
   Never attack or probe E2B Cloud: its terms forbid it.
 - Attack self-hosted E2B Embed: `make attack-e2b` (about 5 minutes, free, runs inside the `blast-e2b` VM, writes `docs/e2b-embed.md`
   and `results/e2b-embed/observations.json`). This is our own copy of the open-source runtime, not E2B Cloud.
+- Alerts and off switches: `make alerts` (follows), `make telemetry`, `make switches`, `make off TOKEN=...` (or `TOOL=`, `CALLER=`), `make on ...`,
+  `make stop`. `docs/runbook.md` says when. `make prove-alerts` (about a minute, up to 6 when repeated soon, needs `make serve`) attacks and writes `docs/alerts.md`.
 - MCP server in the VM: `make serve`, then `make prove-db` and `make prove-code` (attacks), `make check-client`, `make audit-log`. It shares a port with the attack target, so `make prove`
   stops it.

@@ -3,6 +3,7 @@
   "issuer": "https://issuer.invalid",
   "public_key": "/etc/blast/issuer-public.pem",
   "database": "hardened",
+  "switches": "/etc/blast/switches.json",
   "sandbox": "/run/blast-sandbox.sock",
   "customers": {"acme-fake": "c_7f31", "globex-fake": "c_b2d9"}
 }

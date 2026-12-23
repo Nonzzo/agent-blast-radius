@@ -1,6 +1,6 @@
 VM := blast
 
-.PHONY: test conformance vm-up deploy check-vm prove serve check-client prove-db prove-code matrix hijack compare attack-e2b vm-stop vm-destroy audit-log
+.PHONY: test conformance vm-up deploy check-vm prove serve check-client prove-db prove-code matrix hijack compare attack-e2b alerts telemetry switches off on stop prove-alerts vm-stop vm-destroy audit-log
 
 test:
 	uv run ruff check .
@@ -16,7 +16,7 @@ vm-up:
 
 deploy:
 	uv run python issuer.py --init
-	COPYFILE_DISABLE=1 tar --no-xattrs -cf - naive/*.py toolserver/*.py sandbox/*.py infra var/issuer-public.pem | limactl shell --workdir / $(VM) sudo sh -c 'rm -rf /root/blast-src && mkdir /root/blast-src && tar xf - -C /root/blast-src && bash /root/blast-src/infra/deploy.sh'
+	COPYFILE_DISABLE=1 tar --no-xattrs -cf - naive/*.py toolserver/*.py sandbox/*.py monitor/*.py infra var/issuer-public.pem | limactl shell --workdir / $(VM) sudo sh -c 'rm -rf /root/blast-src && mkdir /root/blast-src && tar xf - -C /root/blast-src && bash /root/blast-src/infra/deploy.sh'
 
 check-vm:
 	uv run python check_vm.py
@@ -53,6 +53,29 @@ compare:
 # About 5 minutes; starts blast-e2b if it is stopped. Writes docs/e2b-embed.md and results/e2b-embed/observations.json.
 attack-e2b:
 	uv run python e2b_attack.py
+
+# What to do with these: docs/runbook.md
+alerts:
+	uv run python alerts.py
+
+MINUTES := 60
+telemetry:
+	limactl shell --workdir / $(VM) sudo python3 -B /opt/blast/monitor/summary.py '$(MINUTES)'
+
+switches:
+	limactl shell --workdir / $(VM) sudo python3 -I /opt/blast/monitor/switch.py show
+
+# TOOL=, TOKEN= or CALLER=, from the command line only: an exported TOKEN must not count.
+given = $(if $(filter command,$(firstword $(origin $(1)))),$(2) '$($(1))')
+off on:
+	limactl shell --workdir / $(VM) sudo python3 -I /opt/blast/monitor/switch.py $@ $(call given,TOOL,tool) $(call given,TOKEN,token) $(call given,CALLER,caller)
+
+stop:
+	limactl shell --workdir / $(VM) sudo systemctl stop blast-tools
+
+# About a minute, up to 6 when repeated soon. Needs `make deploy` and `make serve`. Real attacks, then the runbook. Writes docs/alerts.md.
+prove-alerts:
+	uv run python prove_alerts.py
 
 audit-log:
 	limactl shell --workdir / $(VM) sudo journalctl -u blast-tools -o cat -n 20 --no-pager

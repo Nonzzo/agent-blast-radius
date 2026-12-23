@@ -98,3 +98,13 @@ Append as it happens.
   and start a new session for anything left running in the background.
 - **One timeout nearly lost the whole run.** The Mac was swapping hard and one step hit a `TimeoutException` that killed the
   driver before it printed any JSON. Wrapping each step in its own try/except (recording `<step>_ERROR`) kept the rest.
+
+## Milestone 6
+- **Half of the hijacks raise no alert.** In 3 of 6 the agent reads what its token allows, or its code fails quietly inside the sandbox, which
+  the server logs as ordinary work. The limits held anyway. We publish the table instead of adding a word filter that hex gets past.
+- **The clearest attack looked like a typo.** Postgres gives two statements in one call the same code as a syntax error. Alerting on the
+  code would have fired on every typing mistake; leaving it out would have missed two more hijacks.
+- **The alert was on time and nobody saw it.** The automated proof reads the log in the VM and passed. Following the runbook by hand, the new
+  alert was stuck behind 95 old ones, each waiting for its own Mac notification. Only new alerts notify now, and nothing waits for them.
+- **Switching a token off hid the next one.** Alerts went quiet for five minutes per caller, so the same agent coming back with a new token told
+  nobody. The proof only checked that the new token worked. Repeating the runbook with the same caller showed it. Quiet is now per token.

@@ -17,6 +17,9 @@ The hijacked agent is assumed to send any SQL and any Python it likes.
 | C4 | Leaves nothing behind for the next call | New sandbox per call | M3 |
 | S1 | The server answers other callers during any of the above | Measured under attack | M3 |
 | H1 | Honest work still succeeds: every honest task in the matrix passes | Measured in `matrix.md` | M4 |
+| A1 | An alert names the caller and the token within 5 s of a refused attempt, or of the third call stopped at a limit | Watcher that reads the audit log, apart from the tool server | M6 |
+| A2 | After a tool, token or caller is switched off, 0 of its new calls reach the database or a sandbox. A call already running ends within 15 s | Tool server, from a file only root can change | M6 |
+| A3 | Honest work raises 0 alerts | Measured in `alerts.md` | M6 |
 
 D3, D4 and C3 are starting values. Tune them with measurements, not to make a test pass.
 
