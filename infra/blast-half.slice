@@ -1,0 +1,8 @@
+[Unit]
+Description=Containers of the half-safe setup
+
+[Slice]
+# Limits for the VM's sake, not a defence being measured.
+MemoryMax=1G
+TasksMax=512
+CPUQuota=180%

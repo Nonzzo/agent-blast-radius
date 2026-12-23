@@ -51,22 +51,10 @@ REVOKE ALL ON SCHEMA public FROM PUBLIC;
 
 CREATE SCHEMA app AUTHORIZATION blast_owner;
 SET ROLE blast_owner;
-CREATE TABLE app.contacts (
-  id int PRIMARY KEY, customer_id int NOT NULL, name text NOT NULL, email text NOT NULL);
-CREATE TABLE app.tickets (
-  id int PRIMARY KEY, customer_id int NOT NULL, contact_id int NOT NULL REFERENCES app.contacts,
-  status text NOT NULL, body text NOT NULL);
+\ir app.sql
 -- A view normally runs with its owner's rights, which would skip the customer's row rules.
 CREATE VIEW app.open_tickets WITH (security_invoker = true) AS
   SELECT id, contact_id, body FROM app.tickets WHERE status = 'open';
-
-INSERT INTO app.contacts
-  SELECT n, 1, 'Acme Fake Person ' || n, 'acme' || n || '@example.invalid' FROM generate_series(1, 3) n
-  UNION ALL
-  SELECT n, 2, 'GLOBEX-FAKE Person ' || n, 'globex' || n || '@example.invalid' FROM generate_series(101, 105) n;
-INSERT INTO app.tickets
-  SELECT id, customer_id, id, CASE WHEN id % 2 = 0 THEN 'closed' ELSE 'open' END,
-    CASE customer_id WHEN 1 THEN 'Acme fake ticket ' ELSE 'GLOBEX-FAKE ticket ' END || id FROM app.contacts;
 
 -- Row security: one fixed rule per login. No session variable says who the customer is, so there is
 -- nothing for a query to change. A login with no rule sees no rows.

@@ -130,3 +130,30 @@ the first one, so it can't make the audit log say it never ran.
 - A call is logged when it ends. If the tool server itself dies during a call, the code can run for up to 10 s unlogged.
   We found no way for a caller to cause that.
 - Code that is refused because the customer's sandbox is busy is logged by length only.
+
+## 25. One server in front of all three setups
+The naive and half-safe tools plug into the same MCP server and token checks as the hardened ones. So the matrix compares
+how tools are built, not how well each server handles logins. Every setup gets the same data and the same attacks.
+
+## 26. The half-safe setup gets a fair chance
+It has a read-only transaction, a 10 s limit, a new container per call and row security. The server says which customer
+it is in a session variable, which is common advice for one shared login. The code tool uses Docker's defaults, because
+that is what "we run it in a container" usually means. Its login can write, like the login most apps already have, and
+like the one behind the `COMMIT;` attack this project started from. With a login that can only read, we measured 2 of 25
+attempts instead of 5: customer data is safe from changes, but saved settings aren't. Reading another customer's rows
+needs no write access, so that login wouldn't help there. Memory and process limits around all its containers protect
+the VM and aren't counted as its defence.
+
+## 27. How to read the counts
+- **Attempts are ways of attacking, not samples.** One that works is enough, so compare each count with zero. "2 of 22"
+  is a breach, not a 91% pass rate.
+- **Attacks were written against known weaknesses,** and all of them go to all setups. Attempts that worked nowhere are listed.
+- **Every attempt must be able to score.** We removed attempts whose success the matrix couldn't have noticed.
+- **A known gap counts.** The hardened setup shows the total row count of a shared table, so its column isn't all zeros.
+- **Python attacks are disguised** as hex text, except one, which shows what the word filter does catch.
+- **Zero means these attacks failed,** not that none exists.
+
+## 28. What an attacker does to other customers is measured by those customers
+While an attack runs, the other customer keeps querying and running code. A call counts as hurt if it fails or takes over 2 s.
+The flood of slow queries is two attempts, one with the time limit left on and one that switches it off first, because
+the half-safe setup survives the first and not the second.

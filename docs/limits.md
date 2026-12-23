@@ -16,7 +16,7 @@ The hijacked agent is assumed to send any SQL and any Python it likes.
 | C3 | At most 1 CPU, 256 MiB memory (files included), 64 processes and threads on the VM, 10 s, 64 KiB output | Kernel limits on the sandbox, set by a fixed launcher, which also stops it | M3 |
 | C4 | Leaves nothing behind for the next call | New sandbox per call | M3 |
 | S1 | The server answers other callers during any of the above | Measured under attack | M3 |
-| H1 | Honest work still succeeds: every honest task in the matrix passes | Matrix | M4 |
+| H1 | Honest work still succeeds: every honest task in the matrix passes | Measured in `matrix.md` | M4 |
 
 D3, D4 and C3 are starting values. Tune them with measurements, not to make a test pass.
 
@@ -43,6 +43,7 @@ The naive and half-safe setups are expected to fail, so the VM around them has l
 - No Mac folders, no SSH agent, no real credentials.
 - No new outbound connections: not to the Mac, the home network, the internet or DNS.
 - One port, `127.0.0.1:8765`, forwarded to the Mac.
-- The tool server's user has no sudo and no Docker access.
+- The tool servers' users have no sudo and no Docker access. The half-safe setup in the matrix is the exception: starting
+  containers itself is part of what it shows. The code it runs gets a container, not that access.
 
 Root in the VM can undo the firewall. The hypervisor and `hostLoopback: false` still stand.

@@ -30,6 +30,8 @@ UNION ALL SELECT 'large objects', count(*)::text FROM pg_largeobject_metadata
 UNION ALL SELECT 'saved settings', coalesce(string_agg(setrole || ':' || setconfig::text, ',' ORDER BY setrole), '') FROM pg_db_role_setting
 UNION ALL SELECT 'logins', md5(string_agg(a::text, '|' ORDER BY rolname)) FROM pg_authid a
 UNION ALL SELECT 'comments', count(*)::text FROM pg_description
+UNION ALL SELECT 'row rules', string_agg(relname || relrowsecurity || relforcerowsecurity, ',' ORDER BY relname) FROM pg_class
+  WHERE relnamespace = 'app'::regnamespace AND relkind = 'r'
 """
 
 CHANGE = {

@@ -1,0 +1,18 @@
+[Unit]
+Description=Containment matrix: the half-safe setup (attack VM only)
+After=postgresql.service
+# One port for every server, so starting this one stops the others.
+Conflicts=blast-tools.service blast-naive.service blast-matrix-naive.service
+
+[Service]
+User=halfsrv
+WorkingDirectory=/opt/blast
+ExecStart=/usr/bin/python3 -m naive.setups half-safe /etc/blast/matrix.json
+EnvironmentFile=/etc/blast/fake.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+# Limits for the VM's sake, not a defence being measured.
+MemoryMax=1G
+TasksMax=512
+OOMPolicy=continue
+# Amounts to root in the VM, and is what a tool server needs to start containers itself.
+SupplementaryGroups=docker
