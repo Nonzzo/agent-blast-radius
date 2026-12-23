@@ -175,3 +175,8 @@ security or the login's rights. Each now also sends one plain statement.
 The attacks need gVisor and Postgres in the `blast` VM, and hostile code stays there. CI replays each recorded run through the
 current agent loop, judges it again and compares the report. So it notices a changed agent or a wrong table. It
 can't notice a protection that broke in the VM: only `make hijack` and `make matrix` can.
+
+## 33. E2B Cloud gets normal work only
+E2B's terms forbid testing the security of its service, so `compare.py` holds no attack and no probe, and `e2b.md` says nothing about
+how secure it is. gVisor's own cost is measured against an ordinary container on the same machine. E2B runs on another machine
+across the internet, so its column shows what we get from here, not how fast its sandboxes are.

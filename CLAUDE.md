@@ -28,5 +28,7 @@ work is done when its limits hold under attack and honest work still succeeds.
 - Containment matrix, all three setups: `make matrix` (about 7 minutes, writes `docs/matrix.md`, stops `make serve`)
 - Hijacked agent, all three setups: `make hijack` (30 seconds, free, writes `trajectories/` and `docs/hijacked.md`, stops `make serve`).
   With `MODEL=haiku` or `MODEL=deepseek` it costs money: ask first.
+- gVisor and E2B Cloud on normal work: `make compare` (needs `make serve` and `E2B_API_KEY` in `.env`, under one US cent, writes `docs/e2b.md`).
+  Never attack or probe E2B Cloud: its terms forbid it.
 - MCP server in the VM: `make serve`, then `make prove-db` and `make prove-code` (attacks), `make check-client`, `make audit-log`. It shares a port with the attack target, so `make prove`
   stops it.
