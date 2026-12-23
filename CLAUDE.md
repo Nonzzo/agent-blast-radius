@@ -26,5 +26,7 @@ work is done when its limits hold under attack and honest work still succeeds.
 - VM: `make vm-up`, `make deploy`, `make check-vm`, `make vm-stop`, `make vm-destroy`
 - Milestone 0 attacks: `make prove`
 - Containment matrix, all three setups: `make matrix` (about 7 minutes, writes `docs/matrix.md`, stops `make serve`)
+- Hijacked agent, all three setups: `make hijack` (30 seconds, free, writes `trajectories/` and `docs/hijacked.md`, stops `make serve`).
+  With `MODEL=haiku` or `MODEL=deepseek` it costs money: ask first.
 - MCP server in the VM: `make serve`, then `make prove-db` and `make prove-code` (attacks), `make check-client`, `make audit-log`. It shares a port with the attack target, so `make prove`
   stops it.

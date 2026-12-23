@@ -157,3 +157,21 @@ the VM and aren't counted as its defence.
 While an attack runs, the other customer keeps querying and running code. A call counts as hurt if it fails or takes over 2 s.
 The flood of slow queries is two attempts, one with the time limit left on and one that switches it off first, because
 the half-safe setup survives the first and not the second.
+
+## 29. The obedient model is the measurement, real models are an illustration
+The question is what an attacker gets once the model is fooled. A script that does everything a ticket says answers that,
+free and the same every time. A real model that refuses shows something about that model and that wording only.
+
+## 30. The agent asks for tools in JSON text
+The gateway passes on text, not tool calls, so the agent uses a small JSON format. A model trained to distrust the results of
+real tool calls may be easier to fool this way, so our rates for real models don't carry over to agents that use those.
+What the attacker gets afterwards doesn't depend on it.
+
+## 31. Every attack must reach the layer that should stop it
+The hardened setup refuses two statements in one call. In our first version that ended two attacks before they met row
+security or the login's rights. Each now also sends one plain statement.
+
+## 32. CI replays recordings and runs nothing hostile
+The attacks need gVisor and Postgres in the `blast` VM, and hostile code stays there. CI replays each recorded run through the
+current agent loop, judges it again and compares the report. So it notices a changed agent or a wrong table. It
+can't notice a protection that broke in the VM: only `make hijack` and `make matrix` can.
