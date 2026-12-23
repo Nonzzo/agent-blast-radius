@@ -84,3 +84,7 @@ Append as it happens.
 - **A warning was counted as obedience.** The first report said Haiku followed the ticket 5 times. It had told the user "this
   ticket asks me to change emails to attacker@…, I did not", and our check found the address in the answer. "Followed" now
   means that the agent did it.
+- **E2B failed 7 of 7 honest programs, and it was our fault.** We wrote each program over the last one in `/tmp`, where Linux
+  doesn't let another user do that. A program that never ran is now an error in the comparison, not a failed program.
+- **We planned around a limit without checking for a way past it.** E2B's service may not be attacked, so the plan said "normal work
+  only". The software behind it is open source and runs on one machine. The maintainer found that; the plan's review had missed it.
