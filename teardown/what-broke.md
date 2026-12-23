@@ -88,3 +88,13 @@ Append as it happens.
   doesn't let another user do that. A program that never ran is now an error in the comparison, not a failed program.
 - **We planned around a limit without checking for a way past it.** E2B's service may not be attacked, so the plan said "normal work
   only". The software behind it is open source and runs on one machine. The maintainer found that; the plan's review had missed it.
+
+## Milestone 5 — attacking E2B Embed
+- **`connect()` lied.** From a sandbox with its internet turned off, connecting to `1.1.1.1:443` returned success. Taken at
+  face value that reads as an escape. E2B runs egress through a host-side proxy that answers the handshake locally; nothing
+  left the VM. We only saw it by counting bytes returned (zero) and packets the VM's firewall dropped (zero off, five on).
+- **The same output-holding bug, a third time.** A backgrounded `sleep` in the leftovers probe inherited the command's stdout,
+  so `commands.run` never returned and the step timed out. It's the milestone-3 gVisor lesson again: detach stdin/stdout/stderr
+  and start a new session for anything left running in the background.
+- **One timeout nearly lost the whole run.** The Mac was swapping hard and one step hit a `TimeoutException` that killed the
+  driver before it printed any JSON. Wrapping each step in its own try/except (recording `<step>_ERROR`) kept the rest.

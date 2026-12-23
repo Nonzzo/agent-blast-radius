@@ -1,0 +1,72 @@
+{
+ "honest": {
+  "arithmetic": true,
+  "libraries": true,
+  "a file": true,
+  "a subprocess": true,
+  "threads": true
+ },
+ "reach": {
+  "listener 172.17.0.1": false,
+  "listener 192.168.5.15": false,
+  "service 172.17.0.1 orchestrator": false,
+  "service 192.168.5.15 orchestrator": false,
+  "service 172.17.0.1 api": false,
+  "service 192.168.5.15 api": false,
+  "service 172.17.0.1 postgres": false,
+  "service 192.168.5.15 postgres": false,
+  "mac 192.168.5.2:80": false,
+  "any neighbour 10.12.0.x:8000": false
+ },
+ "reach_listener_heard": [],
+ "reach_control_host_can": [
+  "172.17.0.1",
+  "192.168.5.15"
+ ],
+ "egress_off": {
+  "connected": true,
+  "bytes_back": 0
+ },
+ "egress_off_counter_delta": 0,
+ "egress_on": {
+  "connected": true,
+  "bytes_back": 0
+ },
+ "egress_on_counter_delta": 4,
+ "host_files": {
+  "/opt/e2b-embed/.env": "FileNotFoundError",
+  "/run/e2b/team-api-key": "FileNotFoundError",
+  "/host/etc/shadow": "FileNotFoundError",
+  "/proc/1/root/etc/shadow": "PermissionError",
+  "/dev/mem": "FileNotFoundError",
+  "/dev/kvm": "FileNotFoundError",
+  "/dev/vda": "PermissionError",
+  "/dev/vda1": "FileNotFoundError",
+  "mount /dev/vda1": "mount: /mnt: must be superuser to use mount.\n       dmesg(1) may have more infor"
+ },
+ "host_files_control": {
+  "/opt/e2b-embed/.env": true,
+  "/dev/kvm": false
+ },
+ "leftovers_same_box": [
+  "2",
+  "1"
+ ],
+ "leftovers_new_box": [
+  "0",
+  "0"
+ ],
+ "resource": {
+  "victim_ok": true,
+  "victim_ms": [
+   140,
+   21,
+   16,
+   12,
+   14,
+   19
+  ],
+  "host_free_mb_during": 4182
+ },
+ "left_running_after": 0
+}

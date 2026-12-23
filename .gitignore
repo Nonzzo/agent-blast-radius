@@ -14,7 +14,11 @@ teardown/video-script.md
 # Generated output
 *.log
 var/
-results/
+results/*
+# except the one saved run the CI replay test (tests/test_e2b_attack.py) reads
+!results/e2b-embed/
+results/e2b-embed/*
+!results/e2b-embed/observations.json
 
 # Python
 .venv/

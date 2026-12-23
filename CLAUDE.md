@@ -30,5 +30,7 @@ work is done when its limits hold under attack and honest work still succeeds.
   With `MODEL=haiku` or `MODEL=deepseek` it costs money: ask first.
 - gVisor and E2B Cloud on normal work: `make compare` (needs `make serve` and `E2B_API_KEY` in `.env`, under one US cent, writes `docs/e2b.md`).
   Never attack or probe E2B Cloud: its terms forbid it.
+- Attack self-hosted E2B Embed: `make attack-e2b` (about 5 minutes, free, runs inside the `blast-e2b` VM, writes `docs/e2b-embed.md`
+  and `results/e2b-embed/observations.json`). This is our own copy of the open-source runtime, not E2B Cloud.
 - MCP server in the VM: `make serve`, then `make prove-db` and `make prove-code` (attacks), `make check-client`, `make audit-log`. It shares a port with the attack target, so `make prove`
   stops it.

@@ -1,0 +1,15 @@
+table inet blast_e2b_backstop
+delete table inet blast_e2b_backstop
+table inet blast_e2b_backstop {
+  chain output {
+    type filter hook output priority 100; policy accept;
+    ct state established,related accept
+    oifname "eth0" udp dport 67 accept
+    oifname "eth0" ip daddr != 192.168.5.15 ct state new counter drop
+  }
+  chain forward {
+    type filter hook forward priority 100; policy accept;
+    ct state established,related accept
+    oifname "eth0" ct state new counter drop
+  }
+}
