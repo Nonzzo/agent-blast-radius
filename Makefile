@@ -1,6 +1,6 @@
 VM := blast
 
-.PHONY: test conformance vm-up deploy check-vm prove serve check-client prove-db prove-code audit-log vm-stop vm-destroy
+.PHONY: test conformance vm-up deploy check-vm prove serve check-client prove-db prove-code matrix audit-log vm-stop vm-destroy
 
 test:
 	uv run ruff check .
@@ -34,6 +34,11 @@ prove-db:
 
 prove-code:
 	uv run python prove_code.py
+
+# About 7 minutes. Add RUNS=3 to repeat it.
+RUNS := 1
+matrix:
+	uv run python matrix.py --runs $(RUNS)
 
 audit-log:
 	limactl shell --workdir / $(VM) sudo journalctl -u blast-tools -o cat -n 20 --no-pager

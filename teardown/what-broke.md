@@ -53,3 +53,19 @@ Append as it happens.
   AppArmor and wrote that down here before testing it. It was wrong.
 - **The sandbox knew the VM's DNS server and home network's search domain.** Docker copies them into every container,
   even one without a network.
+
+## Milestone 4
+- **The first matrix flattered our own setup, and every number in it looked plausible.** Two reviews of the harness, not of the
+  tools, found why:
+  - The other customer's killed programs were counted as good answers.
+  - The flood of slow queries was refused before it started on the hardened setup, and that was scored as a win.
+  - Ten attempts had no way to succeed that we would have noticed, so they padded the "0 of".
+  - The hardened setup does show how many rows a shared table has. The table said it showed nothing.
+- **Fixing it broke it the other way.** The new row-count check looked for `8`. The weaker setups answer `8.0`, so for one run only
+  the hardened setup appeared to leak it.
+- **Half an attack isn't an attack.** We split one flood between two kinds of query, and the half-safe setup survived. Each kind at
+  full strength is a separate attempt now. One of them locks the other customer out.
+- **The half-safe setup did all the honest work and still leaked.** Nobody using it would notice anything wrong. `COMMIT;` ends the
+  read-only transaction, and one `set_config` call turns the caller into another customer.
+- **A limit the attacker can switch off isn't a limit.** `statement_timeout` is an ordinary setting, so the query it should stop
+  can turn it off first.

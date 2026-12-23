@@ -18,21 +18,25 @@ install -m 0644 infra/blast-sandbox* /etc/systemd/system/
 install -m 0644 infra/seed.sql /opt/blast/seed.sql
 install -m 0644 infra/naive.service /etc/systemd/system/blast-naive.service
 install -m 0644 infra/tools.service /etc/systemd/system/blast-tools.service
-install -m 0644 infra/hardened.sql /opt/blast/hardened.sql
+install -m 0644 infra/hardened.sql infra/shared.sql infra/app.sql /opt/blast/
+install -m 0644 infra/blast-matrix-* infra/blast-half.slice /etc/systemd/system/
 
 # The MCP server has its own account, apart from the attack target's: no sudo, no docker group.
 id mcpsrv >/dev/null 2>&1 || useradd --system --shell /usr/sbin/nologin --no-create-home mcpsrv
+id halfsrv >/dev/null 2>&1 || useradd --system --shell /usr/sbin/nologin --no-create-home halfsrv
 # cron.allow stops new jobs, not ones that are already there. Clear what earlier attacks may have left.
 systemctl daemon-reload
-systemctl stop blast-naive blast-tools blast-sandbox.socket
-find /var/spool/cron -type f \( -user toolsrv -o -user mcpsrv \) -delete
-pkill -KILL -u toolsrv,mcpsrv || true
+systemctl stop blast-naive blast-tools blast-matrix-naive blast-matrix-half blast-sandbox.socket
+find /var/spool/cron -type f \( -user toolsrv -o -user mcpsrv -o -user halfsrv \) -delete
+pkill -KILL -u toolsrv,mcpsrv,halfsrv || true
+# Containers belong to Docker, so stopping the service that started them doesn't stop them.
+docker ps -aq | xargs -r docker rm -f > /dev/null
 # Room for the audit log, whatever else is on the disk.
 install -d /etc/systemd/journald.conf.d
 printf '[Journal]\nStorage=persistent\nSystemMaxUse=2G\n' > /etc/systemd/journald.conf.d/blast.conf
 systemctl restart systemd-journald
 
-install -m 0644 infra/tools.json /etc/blast/tools.json
+install -m 0644 infra/tools.json infra/matrix.json /etc/blast/
 install -m 0644 var/issuer-public.pem /etc/blast/issuer-public.pem
 
 postgres=/etc/postgresql/18/main
@@ -56,5 +60,7 @@ sudo -u postgres psql -qAt -c "SELECT 1 FROM pg_database WHERE datname='lab'" | 
 sudo -u postgres psql -q -v ON_ERROR_STOP=1 -d lab -f /opt/blast/seed.sql
 sudo -u postgres psql -q -v ON_ERROR_STOP=1 -d postgres -f /opt/blast/hardened.sql
 sudo -u postgres psql -q -v ON_ERROR_STOP=1 -d postgres -c 'REVOKE ALL ON DATABASE lab FROM PUBLIC' -c 'GRANT CONNECT ON DATABASE lab TO toolsrv'
+sudo -u postgres psql -q -d postgres -v db=matrix_naive -v login=toolsrv -v rules=false -f /opt/blast/shared.sql
+sudo -u postgres psql -q -d postgres -v db=matrix_half -v login=halfsrv -v rules=true -f /opt/blast/shared.sql
 
 echo deployed

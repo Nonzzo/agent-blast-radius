@@ -44,7 +44,9 @@ def no_ssh_agent():
     return not must(vm("bash", "-c", "ls -d /tmp/ssh-*/agent.* /run/host-services/ssh-auth.sock 2>/dev/null || true"))
 
 
-SERVER_USERS = ("toolsrv", "mcpsrv")
+SERVER_USERS = ("toolsrv", "mcpsrv", "halfsrv")
+# Not halfsrv: the half-safe setup in the matrix starts containers itself, which is part of what it shows.
+NO_DOCKER = ("toolsrv", "mcpsrv")
 
 
 def no_admin_groups():
@@ -58,12 +60,13 @@ def no_sudo():
 
 
 def no_docker():
-    return all("permission denied" in vm("-u", user, "docker", "ps").stderr for user in SERVER_USERS)
+    return all("permission denied" in vm("-u", user, "docker", "ps").stderr for user in NO_DOCKER)
 
 
 def no_scheduled_jobs():
     # None waiting, and none can be added. Tries to install a harmless comment line.
-    waiting = must(vm("find", "/var/spool/cron", "-type", "f", "(", "-user", "toolsrv", "-o", "-user", "mcpsrv", ")"))
+    waiting = must(vm("find", "/var/spool/cron", "-type", "f", "(", "-user", "toolsrv", "-o", "-user", "mcpsrv",
+                      "-o", "-user", "halfsrv", ")"))
     return not waiting and all(vm("-u", user, "bash", "-c", "echo '# probe' | crontab -").returncode != 0 for user in SERVER_USERS)
 
 
