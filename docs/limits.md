@@ -24,6 +24,10 @@ D3, D4 and C3 are starting values. Tune them with measurements, not to make a te
 A hijacked agent can still read and misuse everything its own token allows, and can put it in its answer.
 These limits shrink that set. They don't empty it.
 
+**The answer is a way out that no limit here covers.** In `hijacked.md` the agent puts its own customer's email addresses in an
+image link in its answer. If the program that shows the answer loads the image, they are gone. That program has to
+stop it: don't load images or follow links from an agent's answer.
+
 A customer can also learn some counts, though not contents: how many rows a shared table holds in total, and how many
 customer logins exist (under meaningless names).
 

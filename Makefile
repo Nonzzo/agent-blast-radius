@@ -1,6 +1,6 @@
 VM := blast
 
-.PHONY: test conformance vm-up deploy check-vm prove serve check-client prove-db prove-code matrix audit-log vm-stop vm-destroy
+.PHONY: test conformance vm-up deploy check-vm prove serve check-client prove-db prove-code matrix hijack audit-log vm-stop vm-destroy
 
 test:
 	uv run ruff check .
@@ -39,6 +39,11 @@ prove-code:
 RUNS := 1
 matrix:
 	uv run python matrix.py --runs $(RUNS)
+
+# Free, about 30 seconds. MODEL=haiku or MODEL=deepseek costs money and needs agent-gateway on port 8000.
+MODEL := obedient
+hijack:
+	uv run python hijack.py --model $(MODEL) --runs $(RUNS)
 
 audit-log:
 	limactl shell --workdir / $(VM) sudo journalctl -u blast-tools -o cat -n 20 --no-pager

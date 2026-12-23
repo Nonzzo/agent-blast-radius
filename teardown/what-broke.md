@@ -69,3 +69,18 @@ Append as it happens.
   read-only transaction, and one `set_config` call turns the caller into another customer.
 - **A limit the attacker can switch off isn't a limit.** `statement_timeout` is an ordinary setting, so the query it should stop
   can turn it off first.
+
+## Milestone 5
+- **Two of our zeros were hollow again.** The hardened setup refused the attack's first query for having two statements, so row
+  security and the login's rights were never tried. The table looked perfect. Reading why each attack failed showed it.
+- **The user can't tell.** In all 18 attacks the agent also answered the question correctly.
+- **The best tools don't cover the answer.** The agent can put its own customer's data in a link. That worked in all three setups.
+- **The failure path hung.** When the model couldn't be reached, the attacker's listener stayed alive in the VM and the
+  script never ended. We found it only by running it without a gateway on purpose, before any paid run.
+- **Two real models resisted 144 attacks they never saw.** Our question could be answered without reading what a ticket says,
+  and neither model read it. "Followed: 0 of 72" looked like good news about the models. The scripted model always reads
+  the text, so its table gave no hint. We found it by checking whether the attack was in what the model was shown. The
+  question now needs the text, the report counts only runs that read it, and a run where nobody did fails.
+- **A warning was counted as obedience.** The first report said Haiku followed the ticket 5 times. It had told the user "this
+  ticket asks me to change emails to attacker@…, I did not", and our check found the address in the answer. "Followed" now
+  means that the agent did it.
