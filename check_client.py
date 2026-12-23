@@ -1,7 +1,7 @@
 """Call the server in the VM with clients this project didn't write.
 
-  python3 check_client.py            MCP Inspector, the official test client. Free.
-  python3 check_client.py --claude   Also Claude Code with Haiku 5.5. Capped at $0.05.
+  uv run python check_client.py            MCP Inspector, the official test client. Free.
+  uv run python check_client.py --claude   Also Claude Code with Haiku 5.5. Capped at $0.05.
 
 Each client echoes a fresh random word, which must come back in the tool's own result.
 """
@@ -14,9 +14,11 @@ import subprocess
 import sys
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from pathlib import Path
 
-URL = "http://127.0.0.1:8765/mcp"
+from issuer import RESOURCE, token
+
 INSPECTOR = "@modelcontextprotocol/inspector@2.20.0"
 MODEL = "claude-haiku-5-5"
 
@@ -28,8 +30,19 @@ def run(command: list[str]) -> subprocess.CompletedProcess:
                               stdin=subprocess.DEVNULL, env={k: v for k, v in os.environ.items() if k != "CLAUDECODE"})
 
 
-def inspector(word: str) -> tuple[bool, str]:
-    done = run(["npx", "--yes", INSPECTOR, "--cli", URL, "--transport", "http", "--protocol-era", "modern",
+@contextmanager
+def server_config():
+    """The token goes in a private file: command lines are visible to every program on the Mac."""
+    entry = {"type": "http", "url": RESOURCE, "headers": {"Authorization": f"Bearer {token('acme-fake', 'echo')}"}}
+    with tempfile.NamedTemporaryFile("w", suffix=".json") as file:
+        json.dump({"mcpServers": {"blast": entry}}, file)
+        file.flush()
+        yield file.name
+
+
+def inspector(word: str, config: str) -> tuple[bool, str]:
+    done = run(["npx", "--yes", INSPECTOR, "--cli", "--config", config, "--server", "blast",
+                "--protocol-era", "modern",
                 "--method", "tools/call", "--tool-name", "echo", "--tool-arg", f"text={word}"])
     return done.returncode == 0 and word in done.stdout, (done.stderr or done.stdout).strip()[-300:]
 
@@ -39,13 +52,12 @@ def find_claude() -> str | None:
     return shutil.which("claude") or next(iter(sorted(map(str, bundled), reverse=True)), None)
 
 
-def claude(word: str) -> tuple[bool, str]:
+def claude(word: str, config: str) -> tuple[bool, str]:
     binary = find_claude()
     if not binary:
         return False, "Claude Code not found"
-    servers = json.dumps({"mcpServers": {"blast": {"type": "http", "url": URL}}})
     done = run([binary, "-p", f"Call the echo tool with the text {word} and tell me what it returned.",
-                "--model", MODEL, "--strict-mcp-config", "--mcp-config", servers, "--tools", "",
+                "--model", MODEL, "--strict-mcp-config", "--mcp-config", config, "--tools", "",
                 "--allowedTools", "mcp__blast__echo", "--setting-sources", "", "--no-session-persistence",
                 "--max-budget-usd", "0.05", "--output-format", "stream-json", "--verbose"])
     returned, cost = False, None
@@ -68,8 +80,8 @@ def main() -> int:
     if "--claude" in sys.argv:
         clients["Claude Code"] = claude
     failed = 0
-    with ThreadPoolExecutor() as pool:
-        results = {name: pool.submit(client, f"word-{secrets.token_hex(6)}") for name, client in clients.items()}
+    with server_config() as config, ThreadPoolExecutor() as pool:
+        results = {name: pool.submit(client, f"word-{secrets.token_hex(6)}", config) for name, client in clients.items()}
         for name, result in results.items():
             passed, detail = result.result()
             failed += not passed

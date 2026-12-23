@@ -17,6 +17,7 @@ work is done when its limits hold under attack and honest work still succeeds.
 - Run the tests for what you changed, once. Run `make test` once at the end.
 - Exceptions, where you check as much as needed: attack probes, controls and anything flaky.
 - A new protection needs a control: remove it and confirm the attack then succeeds.
+- An attack that was stopped before reaching its target proves nothing. Check why it failed, not only that it did.
 - Judge results at the far end (the database, the listener), not from what the tool reports.
 - Python with uv. Check tool facts against current docs before depending on them.
 
@@ -24,5 +25,5 @@ work is done when its limits hold under attack and honest work still succeeds.
 - On the Mac, nothing hostile: `make test`, `make conformance`
 - VM: `make vm-up`, `make deploy`, `make check-vm`, `make vm-stop`, `make vm-destroy`
 - Milestone 0 attacks: `make prove`
-- MCP server in the VM: `make serve`, then `make check-client`. It shares a port with the attack target, so `make prove`
+- MCP server in the VM: `make serve`, then `make prove-db` (attacks), `make check-client`, `make audit-log`. It shares a port with the attack target, so `make prove`
   stops it.

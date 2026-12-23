@@ -48,3 +48,52 @@ diagnostic tools added. This is not full conformance, and shouldn't be described
 There is no authentication: any program on the Mac can call the server while it runs. The specification also requires rate
 limits on tool calls. Both need to know who is calling, so they come with tokens in milestone 2, before any tool that can
 reach data.
+
+## 11. One database login per customer, with one fixed row rule each
+The usual design has one login and a session variable that says which customer it is. Whoever can run SQL may be able
+to change that variable. Here the rule is tied to the login, and the tool server picks the login from the checked token.
+Logins are named by code, because every login can see the names of the others.
+
+## 12. Read-only grants aren't enough
+Tested on Postgres 18 with a login that could only `SELECT`. It could still create large objects, make temporary tables,
+and run `ALTER ROLE` on itself to switch off its own time limit for every later session. A `DO` block could catch
+the time limit's error and keep running. So there are four layers:
+- **Grants:** `SELECT` on named tables. No temporary tables and no procedural languages.
+- **Functions:** those that can change state are refused unless listed as harmless.
+- **One statement per call,** in a read-only transaction. The extended protocol makes Postgres itself refuse
+  `COMMIT; ...`. This is the only layer that stops a login saving its own settings: Postgres has no grant for that.
+- **A watchdog login** ends sessions that outlive their time limit. Customers can't end sessions.
+
+## 13. No planner statistics on customer tables
+Postgres samples column values from all rows to plan queries, and row security doesn't cover the estimates. With
+statistics on, `EXPLAIN` let one customer binary-search another's emails and IDs. Statistics are off for every column.
+The cost is worse plans on large tables. If that matters, use separate tables per customer instead.
+
+`EXPLAIN ANALYZE` is refused for a similar reason: it counts the rows that row security hid, which shows whether another
+customer uses an ID. Matching words in the SQL would repeat milestone 0's mistake. Instead, Postgres names every plan's
+column `QUERY PLAN`, and a result with that name is returned only for a plain `EXPLAIN SELECT ...`.
+
+## 14. A process per query
+A single huge value would otherwise fill the server's memory. The worker has its own memory limit and can always be
+killed. It also gives every call a new connection, so nothing carries over.
+
+## 15. Tokens: checked here, issued elsewhere
+`issuer.py` is a test tool, not a login server. Its private key stays on the Mac. The server accepts one algorithm, one
+issuer and one audience: a token that names a second server is refused too. Tokens live an hour at most, with 5
+seconds allowed for clocks that disagree. The customer comes only from the signed token, never from the request.
+
+## 16. The audit log keeps whole queries and no results
+A shortened query could hide the part that matters behind padding, so SQL is limited to 5,000 characters and logged in
+full. SQL can itself contain personal data, so treat the log as sensitive. Refused tokens are logged by reason only,
+because nothing in them can be believed. Events anyone can repeat for free (refused tokens, calls over the rate limit)
+are logged only up to a limit, with a count of those left out. Otherwise they could push older lines out. Lines go to the system journal, where the server can't change them.
+
+## 17. Limits changed since they were written
+D2 now covers values as well as rows, because of the statistics leak. D1 and D3 now name what really enforces them. No
+number was loosened.
+
+## 18. When connections run short, close the one that has waited longest
+Anyone who can reach the port can open connections and never finish a request, no token needed. A time limit alone
+doesn't help, because they can reconnect. An honest request arrives within milliseconds, so the server allows 24 unfinished
+requests and drops the oldest when another arrives. Tokens are checked before the body is read. A program that
+reconnects fast enough could still get in the way. That would need a proxy with limits per client in front.

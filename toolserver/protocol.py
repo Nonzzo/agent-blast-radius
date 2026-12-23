@@ -8,11 +8,12 @@ own version and is judged alone. https://modelcontextprotocol.io/specification/2
 import base64
 import binascii
 import json
-import sys
 from collections.abc import Sequence
+from dataclasses import dataclass
 from email.message import Message
 
-from toolserver.tools import Tool, ToolError, check_arguments
+from toolserver.limits import RateLimit
+from toolserver.tools import Call, Tool, ToolError, check_arguments
 
 VERSION = "2026-07-28"
 SERVER_INFO = {"name": "agent-blast-radius", "version": "0.1.0"}
@@ -26,40 +27,59 @@ INVALID_PARAMS = -32602
 INTERNAL_ERROR = -32603
 HEADER_MISMATCH = -32020
 UNSUPPORTED_VERSION = -32022
+# Outside the range JSON-RPC reserves, as the specification asks.
+FORBIDDEN = 403
+RATE_LIMITED = 429
 
 SUPPORTED = f"this server supports only MCP {VERSION}"
 
 
 class RpcError(Exception):
-    def __init__(self, status: int, code: int, message: str, data: dict | None = None):
+    def __init__(self, status: int, code: int, message: str, data: dict | None = None,
+                 scope: str | None = None):
         super().__init__(message)
         self.status, self.code, self.message, self.data = status, code, message, data
+        self.scope = scope  # the scope the caller would need
 
 
-def handle(headers: Message, body: bytes, tools: Sequence[Tool]) -> tuple[int, dict | None]:
-    """Answer one POST. Returns the HTTP status and the JSON body, or None for no body."""
+@dataclass(frozen=True)
+class Reply:
+    status: int
+    body: dict | None = None
+    needs_scope: str | None = None
+
+
+def handle(headers: Message, body: bytes, tools: Sequence[Tool], call: Call, rate: RateLimit) -> Reply:
+    """Answer one POST from a caller whose token has already been checked."""
+    # Before anything else, and for every request: each one costs work and a line in the audit log.
+    allowed = rate.allow((call.caller.customer, call.caller.subject))
     request_id = None
     try:
+        if not allowed:
+            request_id = find_id(body)
+            raise RpcError(429, RATE_LIMITED, "too many requests; try again shortly")
         request = parse(body)
         if "id" in request:
             request_id = valid_id(request["id"])
         check_shape(request)
         if "id" not in request:
-            return 202, None  # A notification. This revision defines none, so there is nothing to do.
+            return Reply(202)  # A notification. This revision defines none, so there is nothing to do.
+        call.log["method"] = request["method"][:100]
         params = request.get("params", {})
         check_version(headers, params)
         check_routing_headers(headers, request["method"], params)
-        result = dispatch(request["method"], params, tools)
+        result = dispatch(request["method"], params, tools, call)
     except RpcError as error:
+        call.log.update(outcome="refused", reason=error.message[:200])
         details = {"code": error.code, "message": error.message}
         if error.data is not None:
             details["data"] = error.data
         reply = {"jsonrpc": "2.0", "error": details}
         if request_id is not None:
             reply["id"] = request_id
-        return error.status, reply
+        return Reply(error.status, reply, error.scope)
     result = {"resultType": "complete", **result, "_meta": {META + "serverInfo": SERVER_INFO}}
-    return 200, {"jsonrpc": "2.0", "id": request_id, "result": result}
+    return Reply(200, {"jsonrpc": "2.0", "id": request_id, "result": result})
 
 
 def parse(body: bytes) -> dict:
@@ -85,6 +105,13 @@ def valid_id(value: object) -> str | int:
     if isinstance(value, bool) or not isinstance(value, str | int):
         raise RpcError(400, INVALID_REQUEST, "id must be a string or an integer")
     return value
+
+
+def find_id(body: bytes) -> str | int | None:
+    try:
+        return valid_id(parse(body).get("id"))
+    except RpcError:
+        return None
 
 
 def check_shape(request: dict) -> None:
@@ -135,31 +162,36 @@ def decode(value: str) -> str:
         raise RpcError(400, HEADER_MISMATCH, "Mcp-Name header is not valid Base64") from None
 
 
-def dispatch(method: str, params: dict, tools: Sequence[Tool]) -> dict:
+def dispatch(method: str, params: dict, tools: Sequence[Tool], call: Call) -> dict:
     if method == "server/discover":
         return {"supportedVersions": [VERSION], "capabilities": {"tools": {}}, **CACHE}
     if method == "tools/list":
         if params.get("cursor") is not None:
             raise RpcError(200, INVALID_PARAMS, "unknown cursor: the tool list has one page")
-        return {"tools": [tool.describe() for tool in tools], **CACHE}
+        return {"tools": [tool.describe() for tool in tools if tool.scope in call.caller.scopes], **CACHE}
     if method == "tools/call":
-        return call_tool(params, tools)
+        return call_tool(params, tools, call)
     raise RpcError(404, METHOD_NOT_FOUND, f"Method not found; {SUPPORTED}")
 
 
-def call_tool(params: dict, tools: Sequence[Tool]) -> dict:
+def call_tool(params: dict, tools: Sequence[Tool], call: Call) -> dict:
     tool = next((tool for tool in tools if tool.name == params.get("name")), None)
     if tool is None:
         raise RpcError(200, INVALID_PARAMS, "Unknown tool")
+    call.log["tool"] = tool.name
+    # Checked here as well as in tools/list: a hidden tool can still be called by name.
+    if tool.scope not in call.caller.scopes:
+        raise RpcError(403, FORBIDDEN, f"this tool needs the scope {tool.scope}", scope=tool.scope)
     arguments = params.get("arguments", {})
     if not isinstance(arguments, dict):
         raise RpcError(200, INVALID_PARAMS, "arguments must be an object")
     try:
         check_arguments(tool.input_schema, arguments)
-        text, failed = tool.run(arguments), False
+        text, failed = tool.run(arguments, call), False
     except ToolError as error:
         text, failed = str(error), True
+        call.log.update(outcome="tool error", reason=error.reason)
     except Exception as error:  # noqa: BLE001 - the caller must never see internal details
-        print(f"tool {tool.name} failed: {type(error).__name__}", file=sys.stderr, flush=True)
+        call.log["error"] = type(error).__name__
         raise RpcError(500, INTERNAL_ERROR, "Internal error") from None
     return {"content": [{"type": "text", "text": text}], "isError": failed}

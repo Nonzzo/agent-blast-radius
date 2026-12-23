@@ -1,13 +1,13 @@
 VM := blast
 
-.PHONY: test conformance vm-up deploy check-vm prove serve check-client vm-stop vm-destroy
+.PHONY: test conformance vm-up deploy check-vm prove serve check-client prove-db audit-log vm-stop vm-destroy
 
 test:
 	uv run ruff check .
 	uv run pytest -q
 
 conformance:
-	python3 conformance.py
+	uv run python conformance.py
 
 vm-up:
 	limactl start --name $(VM) --tty=false infra/vm.yaml
@@ -15,19 +15,28 @@ vm-up:
 	$(MAKE) deploy
 
 deploy:
-	COPYFILE_DISABLE=1 tar --no-xattrs -cf - naive/*.py toolserver/*.py infra | limactl shell --workdir / $(VM) sudo sh -c 'rm -rf /root/blast-src && mkdir /root/blast-src && tar xf - -C /root/blast-src && bash /root/blast-src/infra/deploy.sh'
+	uv run python issuer.py --init
+	COPYFILE_DISABLE=1 tar --no-xattrs -cf - naive/*.py toolserver/*.py infra var/issuer-public.pem | limactl shell --workdir / $(VM) sudo sh -c 'rm -rf /root/blast-src && mkdir /root/blast-src && tar xf - -C /root/blast-src && bash /root/blast-src/infra/deploy.sh'
 
 check-vm:
-	python3 check_vm.py
+	uv run python check_vm.py
 
 prove:
-	python3 prove.py
+	uv run python prove.py
 
+# Plain mode turns off clock sync, and expired tokens depend on the clock.
 serve:
+	limactl shell --workdir / $(VM) sudo date -u -s @$$(python3 -c 'import time; print(time.time())') > /dev/null
 	limactl shell --workdir / $(VM) sudo systemctl restart blast-tools
 
+prove-db:
+	uv run python prove_db.py
+
+audit-log:
+	limactl shell --workdir / $(VM) sudo journalctl -u blast-tools -o cat -n 20 --no-pager
+
 check-client:
-	python3 check_client.py
+	uv run python check_client.py
 
 vm-stop:
 	limactl stop $(VM)

@@ -1,19 +1,35 @@
 """The tools the server offers. Results are text the caller must treat as untrusted."""
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+
+from toolserver.auth import Caller
 
 
 class ToolError(Exception):
-    """A problem the model can fix by calling again differently. Its text is shown to the caller."""
+    """A problem the model can fix by calling again differently.
+
+    The message is shown to the caller. The reason goes to the audit log, so it must hold no data.
+    """
+
+    def __init__(self, message: str, reason: str = "bad arguments"):
+        super().__init__(message)
+        self.reason = reason
+
+
+@dataclass(frozen=True)
+class Call:
+    caller: Caller
+    log: dict = field(default_factory=dict)  # added to this call's line in the audit log
 
 
 @dataclass(frozen=True)
 class Tool:
     name: str
     description: str
+    scope: str
     input_schema: dict
-    run: Callable[[dict], str]
+    run: Callable[[dict, Call], str]
 
     def describe(self) -> dict:
         return {"name": self.name, "description": self.description, "inputSchema": self.input_schema}
@@ -38,13 +54,12 @@ def check_arguments(schema: dict, arguments: dict) -> None:
 ECHO = Tool(
     name="echo",
     description="Return the text it is given. Has no access to anything.",
+    scope="echo",
     input_schema={
         "type": "object",
         "properties": {"text": {"type": "string", "maxLength": 1000, "description": "Text to return"}},
         "required": ["text"],
         "additionalProperties": False,
     },
-    run=lambda arguments: arguments["text"],
+    run=lambda arguments, _call: arguments["text"],
 )
-
-TOOLS = (ECHO,)
