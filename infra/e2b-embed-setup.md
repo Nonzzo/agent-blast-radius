@@ -13,25 +13,39 @@ limactl start --name blast-e2b --tty=false infra/e2b-embed-vm.yaml
 `blast`.
 
 ## 2. E2B Embed
-Inside the VM, as root: install Docker, clone the runtime to `/opt/e2b-embed`, and bring it up with its compose file
-(follow upstream `self-host.md`). The copy attacked here is `e2b-dev/runtime` at commit
-`17530141eaf09b873dd3fe0707398891fb44c063`; pin that commit to reproduce the same numbers. It listens on the host side only: api `:3000`, orchestrator `:5008`,
-sandbox-traffic `:3002`, with postgres/redis/clickhouse on `127.0.0.1`.
+The install is two upstream files side by side, `compose.yaml` and `.env`. There is no repository to clone: Docker pulls the
+images they name. Both come from one pinned commit, the one attacked here. Run this inside the VM as root
+(`limactl shell --workdir / blast-e2b sudo -i`), before the firewall in step 3, which would block the downloads.
 ```
-cd /opt/e2b-embed && docker compose up -d --wait
+apt-get update
+apt-get install -y docker.io docker-compose-v2 iptables nftables rsync e2fsprogs iproute2 python3-venv curl
+mkdir -p /opt/e2b-embed && cd /opt/e2b-embed
+B=https://raw.githubusercontent.com/e2b-dev/runtime/17530141eaf09b873dd3fe0707398891fb44c063/embed/compose
+curl -fsSL -o compose.yaml $B/compose.yaml
+curl -fsSL -o .env $B/.env
+sed -i 's/^#E2B_USAGE_REPORT=off/E2B_USAGE_REPORT=off/' .env
+echo HUGEPAGES=1024 >> .env
+docker compose up -d --wait
+python3 -m venv v && v/bin/pip install e2b==2.68.0
 ```
+The two changes to `.env` turn off usage reports to E2B and set aside a fixed 1024 huge pages.
+
+The API listens on `:3000`, the orchestrator on `:5008` and sandbox traffic on `:3002`, with postgres, redis and clickhouse on
+`127.0.0.1`. Nothing is forwarded to the Mac.
+
 The Python SDK talks to it with an SDK env the control plane prints:
 ```
-eval "$(docker compose exec -T ready cat /run/e2b/sdk.env)"   # exports E2B_API_KEY, E2B_API_URL, E2B_SANDBOX_URL
+eval "$(docker compose exec -T ready cat /run/e2b/sdk.env)"
+export E2B_API_KEY E2B_API_URL E2B_SANDBOX_URL
 ```
-These are local, throwaway values for our own control plane — not an E2B Cloud account. A venv at `/opt/e2b-embed/v`
-holds the `e2b` SDK.
+These are local, throwaway values for our own control plane — not an E2B Cloud account.
 
 ## 3. The backstop firewall
+From the repo on the Mac:
 ```
-nft -f infra/e2b-backstop.nft
+limactl shell --workdir / blast-e2b sudo nft -f - < infra/e2b-backstop.nft
 ```
-`infra/e2b-backstop.nft` drops new outbound packets on `eth0` to anything but the Mac's gateway, so nothing reaches the
+`infra/e2b-backstop.nft` drops new outbound packets on `eth0` to anything but the VM's own address, so nothing reaches the
 Mac or the internet even if E2B's own egress block fails, and its drop counter is how we judge whether a sandbox emitted
 any packet (`docs/decisions.md`, 35). Intra-VM traffic is untouched, so host and neighbour probes stay honest.
 

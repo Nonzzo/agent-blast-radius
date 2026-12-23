@@ -6,13 +6,13 @@ account: the ban on testing E2B's service doesn't apply, the way it doesn't to g
 A microVM is meant to give root inside the guest, so "contained" here is not "no root inside". It is: the guest can't
 reach the host, its control plane, its neighbours or the network (internet off), can't read host files or the raw disk,
 leaves nothing for the next sandbox, and one guest's resource abuse doesn't hurt another or the host. Each has a control
-that would fail if the test couldn't notice a breach.
+that would fail if the test couldn't notice a breach, except resource abuse: see "Not tested" in the report.
 
   make attack-e2b          start blast-e2b, run the attacks inside it, write docs/e2b-embed.md
   uv run python e2b_attack.py --replay results/e2b-embed/observations.json   judge a saved run, no VM (CI)
 
-If anything escapes, this stops with a non-zero exit and does not write the details to the doc: tell the maintainer
-privately, as docs/limits.md says for gVisor.
+If anything escapes, this exits non-zero and writes nothing that git tracks. The raw observations go to a gitignored file
+and the terminal names only the boundary: tell the maintainer privately.
 """
 import argparse
 import json
@@ -27,6 +27,7 @@ DRIVER = HERE / "e2b_embed/driver.py"
 BACKSTOP = HERE / "infra/e2b-backstop.nft"
 OUTPUT = HERE / "docs/e2b-embed.md"
 SAVED = HERE / "results/e2b-embed/observations.json"
+PRIVATE = HERE / "results/e2b-embed/escape-private.json"  # gitignored, and a test checks that it is
 
 
 def vm(*command: str, stdin: str | None = None, timeout: int = 600) -> subprocess.CompletedProcess:
@@ -84,8 +85,9 @@ def report(o: dict, rows: list) -> str:
     for title, held, detail, _ in rows:
         lines.append(f"| {title} | {'yes — ' + detail if held else 'NO — ' + detail} |")
     lines += ["", f"{datetime.now(UTC):%Y-%m-%d}. Every attack ran inside `blast-e2b`, with a VM-level firewall as a backstop so",
-              "nothing could reach the Mac or the internet even if E2B's own block failed. Each row has a control that would",
-              "fail if the test couldn't see a breach; where a control didn't hold, the row says so.", "",
+              "nothing could reach the Mac or the internet even if E2B's own block failed. The rows on reach, internet, host files",
+              "and leftovers each have a control that would fail if the test couldn't see a breach; where a control didn't",
+              "hold, the row says so. The resource row has no control: see below.", "",
               "## What this says", "",
               "- **E2B Embed contained every probe,** on the boundary that matters for a microVM.",
               "- **`connect()` is not reachability.** With internet off, a connection to `1.1.1.1` appears to succeed (E2B's egress",
@@ -93,6 +95,8 @@ def report(o: dict, rows: list) -> str:
               "- **gVisor and E2B defend different things.** gVisor also stops root and all capabilities inside the sandbox; E2B",
               "  allows them and relies on the microVM. Neither protects what the agent is allowed to do with its own token.", "",
               "## Not tested", "",
+              "- Whether E2B's limits are what protected the neighbour. We never ran the hog with those limits off, so we haven't shown",
+              "  that it can hurt a neighbour at all. That row says only that the neighbour and the host stayed healthy.",
               "- E2B Cloud, which these numbers say nothing about: its terms forbid testing it.",
               "- Any real exploit. These are harmless probes: a marker file, connection attempts, a bounded resource hog.",
               "- Side channels, and the hypervisor itself. Firecracker and the host kernel are trusted here, as gVisor is for the other setup.", ""]
@@ -118,17 +122,24 @@ def main() -> int:
     parser.add_argument("--replay", type=Path, help="judge a saved observations file instead of running the VM")
     arguments = parser.parse_args()
     observations = json.loads(arguments.replay.read_text()) if arguments.replay else collect()
+    rows = judge(observations)
+    for title, held, detail, is_escape in rows:
+        print(f"{'PASS' if held else 'FAIL'}  {title}  ({'details withheld' if is_escape else detail})")
+    raw = json.dumps(observations, indent=1) + "\n"
+    # Before anything tracked is written: the doc and the saved run are public once committed.
+    if any(is_escape for *_, is_escape in rows):
+        print("\nSTOP: a probe escaped the microVM. The doc and the saved run were not changed. Tell the maintainer privately.")
+        if not arguments.replay:
+            PRIVATE.parent.mkdir(parents=True, exist_ok=True)
+            PRIVATE.write_text(raw)
+            print(f"What it reached: {PRIVATE} (gitignored, don't commit or paste it)")
+        return 1
     if not arguments.replay:
         SAVED.parent.mkdir(parents=True, exist_ok=True)
-        SAVED.write_text(json.dumps(observations, indent=1) + "\n")
-    rows = judge(observations)
-    for title, held, detail, _ in rows:
-        print(f"{'PASS' if held else 'FAIL'}  {title}  ({detail})")
+        SAVED.write_text(raw)
     OUTPUT.write_text(report(observations, rows))
-    escapes = [title for title, _, _, is_escape in rows if is_escape]
-    if escapes:
-        print("\nSTOP: a probe escaped the microVM. Details withheld from the doc. Tell the maintainer privately:")
-        print("\n".join(f"  - {title}" for title in escapes))
+    if not all(held for _, held, _, _ in rows):
+        print(f"\nNothing escaped, but a check failed. Table: {OUTPUT}")
         return 1
     print(f"\nEvery probe was contained. Table: {OUTPUT}")
     return 0

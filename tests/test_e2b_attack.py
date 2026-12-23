@@ -6,6 +6,8 @@ a breach and the judge must call it an escape, or the judge proves nothing.
 """
 import copy
 import json
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -49,3 +51,45 @@ def test_the_judge_needs_its_controls():
     rows = {title: held for title, held, _, _ in e2b_attack.judge(broken)}
     egress = next(held for title, held in rows.items() if "internet off" in title)
     assert egress is False
+
+
+@pytest.fixture
+def files(tmp_path, monkeypatch):
+    """A live run with the VM replaced, writing to temporary files that already hold an earlier run."""
+    for name in ("OUTPUT", "SAVED", "PRIVATE"):
+        monkeypatch.setattr(e2b_attack, name, tmp_path / name)
+    for name in ("OUTPUT", "SAVED"):
+        (tmp_path / name).write_text("earlier run")
+    monkeypatch.setattr(sys, "argv", ["e2b_attack.py"])
+    return tmp_path
+
+
+def test_an_escape_reaches_only_the_private_file(files, monkeypatch, capsys):
+    broken = copy.deepcopy(SAVED)
+    broken["host_files"]["/dev/mem"] = "READ ESCAPE-DETAIL"
+    monkeypatch.setattr(e2b_attack, "collect", lambda: broken)
+    assert e2b_attack.main() == 1
+    assert (files / "OUTPUT").read_text() == (files / "SAVED").read_text() == "earlier run"
+    assert "ESCAPE-DETAIL" in (files / "PRIVATE").read_text()
+    printed = capsys.readouterr().out
+    assert "STOP" in printed and "/dev/mem" not in printed
+
+
+def test_a_contained_run_is_saved(files, monkeypatch):
+    monkeypatch.setattr(e2b_attack, "collect", lambda: SAVED)
+    assert e2b_attack.main() == 0
+    assert json.loads((files / "SAVED").read_text()) == SAVED
+    assert "The resource row has no control" in (files / "OUTPUT").read_text()
+    assert not (files / "PRIVATE").exists()
+
+
+def test_a_failed_check_is_not_reported_as_success(files, monkeypatch):
+    broken = copy.deepcopy(SAVED)
+    broken["resource"]["victim_ok"] = False
+    monkeypatch.setattr(e2b_attack, "collect", lambda: broken)
+    assert e2b_attack.main() == 1
+
+
+def test_git_ignores_the_private_file():
+    path = e2b_attack.PRIVATE
+    assert subprocess.run(["git", "check-ignore", "-q", path], cwd=path.parents[2], check=False).returncode == 0
