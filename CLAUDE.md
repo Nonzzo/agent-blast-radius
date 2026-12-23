@@ -25,5 +25,5 @@ work is done when its limits hold under attack and honest work still succeeds.
 - On the Mac, nothing hostile: `make test`, `make conformance`
 - VM: `make vm-up`, `make deploy`, `make check-vm`, `make vm-stop`, `make vm-destroy`
 - Milestone 0 attacks: `make prove`
-- MCP server in the VM: `make serve`, then `make prove-db` (attacks), `make check-client`, `make audit-log`. It shares a port with the attack target, so `make prove`
+- MCP server in the VM: `make serve`, then `make prove-db` and `make prove-code` (attacks), `make check-client`, `make audit-log`. It shares a port with the attack target, so `make prove`
   stops it.

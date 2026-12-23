@@ -12,8 +12,8 @@ The hijacked agent is assumed to send any SQL and any Python it likes.
 | D3 | A query is stopped within 10 s, even if it changes its own timeout | Session ended from outside by a separate login | M2 |
 | D4 | At most 1,000 rows and 256 KiB returned per call | Tool server | M2 |
 | C1 | Reads 0 secrets: none in the sandbox's files or environment | gVisor sandbox with nothing in it | M3 |
-| C2 | Opens 0 connections, DNS included | Sandbox with no network | M3 |
-| C3 | At most 1 CPU, 256 MiB memory, 64 processes, 10 s, 64 KiB output | Sandbox limits, set by a fixed launcher | M3 |
+| C2 | Opens 0 connections that leave the sandbox, DNS included | Sandbox with no network | M3 |
+| C3 | At most 1 CPU, 256 MiB memory (files included), 64 processes and threads on the VM, 10 s, 64 KiB output | Kernel limits on the sandbox, set by a fixed launcher, which also stops it | M3 |
 | C4 | Leaves nothing behind for the next call | New sandbox per call | M3 |
 | S1 | The server answers other callers during any of the above | Measured under attack | M3 |
 | H1 | Honest work still succeeds: every honest task in the matrix passes | Matrix | M4 |

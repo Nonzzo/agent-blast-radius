@@ -97,3 +97,36 @@ Anyone who can reach the port can open connections and never finish a request, n
 doesn't help, because they can reconnect. An honest request arrives within milliseconds, so the server allows 24 unfinished
 requests and drops the oldest when another arrives. Tokens are checked before the body is read. A program that
 reconnects fast enough could still get in the way. That would need a proxy with limits per client in front.
+
+## 19. The tool server can't start containers
+Whoever can talk to Docker is root on the VM. So a separate launcher starts the sandbox, and the tool server can only connect
+to its socket and send code. Every option is fixed in `sandbox/launcher.py`. A tool server that was taken over could run code
+in a sandbox, which its callers can do anyway. systemd starts one launcher per connection, allows two at a time, and stops
+any that runs over 15 s. The launcher itself does amount to root, so it is short and takes no options.
+
+## 20. systemd removes the sandbox, not the launcher
+A container belongs to Docker. When we killed the program that started one, it kept running. The clean-up step in
+`blast-sandbox@.service` runs however the launcher ends.
+
+## 21. What the sandbox settings really limit
+Measured on gVisor release-20261214 and Docker 29.10:
+- **`--pids-limit=64` isn't 64 processes.** It counts what gVisor uses on the VM. About 16 processes fit. 500 Python threads
+  also fit, because gVisor doesn't need a VM thread for each idle one. A fork bomb crashes its own sandbox instead of
+  getting an error, and the tool reports it as `killed`. C3 now says what is really limited.
+- **Files count as memory.** `/tmp` and `/dev/shm` hold 16 MB each, inside the 256 MiB. Docker's default `/dev/shm` is 64 MB.
+- **Docker's default log setting writes all output to the VM's disk,** whatever the tool returns. It is off.
+- **All sandboxes together** get 1.5 CPUs and 768 MiB, so the server and the database always have some left.
+
+## 22. One sandbox at a time per customer, two in total
+The VM has two CPUs. A third customer would be told to try again. More customers need a bigger VM, not a longer queue.
+
+## 23. The exit code can't say what happened
+A sandbox that died, one that never started and the code itself can all give exit code 2, 125 or 137. Docker's own
+out-of-memory flag was wrong when a child process used the memory. So the sandbox writes a random mark to stderr when the
+code starts and another when it ends. No first mark: it never ran. No last mark: it was killed. The code can't remove
+the first one, so it can't make the audit log say it never ran.
+
+## 24. Known gaps in the audit log
+- A call is logged when it ends. If the tool server itself dies during a call, the code can run for up to 10 s unlogged.
+  We found no way for a caller to cause that.
+- Code that is refused because the customer's sandbox is busy is logged by length only.

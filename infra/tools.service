@@ -1,6 +1,7 @@
 [Unit]
 Description=MCP tool server
-After=postgresql.service
+After=postgresql.service blast-sandbox.socket
+Wants=blast-sandbox.socket
 # Both servers use the one forwarded port, so starting either stops the other.
 Conflicts=blast-naive.service
 

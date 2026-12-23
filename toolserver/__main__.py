@@ -23,7 +23,7 @@ HOST = "127.0.0.1"
 PORT = 8765
 PATH = "/mcp"
 METADATA_PATH = "/.well-known/oauth-protected-resource"
-MAX_BODY = 64 * 1024
+MAX_BODY = 128 * 1024  # the longest code the tool takes, when a client escapes every character
 MAX_DISCARD = 1024 * 1024
 # Each open connection is a thread, and TasksMax in tools.service must cover them all plus the query workers.
 MAX_OPEN = 64
@@ -231,10 +231,12 @@ def make_server(port: int, tools: Sequence[Tool], auth: Auth, audit: Callable[[s
 
 def main() -> None:
     from toolserver.database import Database, query_tool
+    from toolserver.sandbox import Sandbox, code_tool
 
     config = json.loads(Path(sys.argv[1]).read_text())
     auth = Auth(config["resource"], config["issuer"], Path(config["public_key"]).read_text(), config["customers"])
-    make_server(PORT, (ECHO, query_tool(Database(config["database"]))), auth).serve_forever()
+    tools = (ECHO, query_tool(Database(config["database"])), code_tool(Sandbox(config["sandbox"])))
+    make_server(PORT, tools, auth).serve_forever()
 
 
 if __name__ == "__main__":
