@@ -35,7 +35,7 @@ def raised(*found: dict) -> list[str]:
 
 @pytest.mark.parametrize(("fields", "count", "rule"), [
     ({"reason": "42501"}, 1, "forbidden"),
-    ({"reason": "25001"}, 1, "forbidden"),  # read-only transaction: ALTER SYSTEM, VACUUM and the like
+    ({"reason": "25001"}, 1, "forbidden"),  # ALTER SYSTEM, VACUUM and others that cannot run inside a transaction
     ({"reason": "two statements"}, 1, "forbidden"),
     ({"status": 403, "reason": "this tool needs the scope db:read"}, 1, "forbidden"),
     ({"outcome": "ok", "stopped": "killed"}, 3, "limits"),
