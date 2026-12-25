@@ -14,7 +14,7 @@ from mcp_client import META, rpc
 from monitor.summary import summary
 from monitor.switch import change, save
 from monitor.watch import WINDOW, Watch, entries
-from toolserver.__main__ import make_server
+from toolserver.__main__ import make_server, tame
 from toolserver.auth import Auth
 from toolserver.limits import RateLimit
 from toolserver.tools import ECHO
@@ -35,6 +35,7 @@ def raised(*found: dict) -> list[str]:
 
 @pytest.mark.parametrize(("fields", "count", "rule"), [
     ({"reason": "42501"}, 1, "forbidden"),
+    ({"reason": "25001"}, 1, "forbidden"),  # read-only transaction: ALTER SYSTEM, VACUUM and the like
     ({"reason": "two statements"}, 1, "forbidden"),
     ({"status": 403, "reason": "this tool needs the scope db:read"}, 1, "forbidden"),
     ({"outcome": "ok", "stopped": "killed"}, 3, "limits"),
@@ -88,6 +89,33 @@ def test_only_new_alerts_cause_a_notification():
 
 def test_lines_that_are_not_audit_entries_are_skipped():
     assert list(entries(iter(["Started blast-tools.", "[1]", '{"error": "x"}', "{", json.dumps(entry())]))) == [entry()]
+
+
+@pytest.mark.parametrize(("fields", "count", "rule"), [
+    ({"reason": "busy"}, 20, "busy"),  # the slots are per customer, so switching off one caller's token is no fix
+    ({"watchdog": "failed: OperationalError"}, 1, "defence failing"),  # a part of the defence itself, not a caller
+])
+def test_an_alert_that_a_token_switch_cannot_fix_points_to_the_runbook(fields, count, rule):
+    watch = Watch()
+    found = [raised for n in range(count) for raised in watch.add(entry(n, **fields))]
+    assert [one["rule"] for one in found] == [rule]
+    assert found[0]["do"] == "see docs/runbook.md"
+
+
+def test_a_line_separator_inside_a_call_does_not_split_it_away_from_the_telemetry():
+    # A call whose logged text holds a Unicode line separator must still be one entry, not two broken halves.
+    line = json.dumps(entry(reason="a\u2028b"), ensure_ascii=False)
+    assert "\u2028" in line and "\n" not in line
+    assert list(entries(line.split("\n"))) == [entry(reason="a\u2028b")]
+    assert list(entries(line.splitlines())) == []  # the bug the fix avoids: splitlines() tears the entry in two
+
+
+def test_the_log_escapes_characters_a_terminal_would_act_on_and_stays_valid_json():
+    nasty = {"audit": 1, "sql": "a\x7fb\x85c\u2028d\u202ee\ufeff", "ok": "world 世界 😀"}
+    tamed = tame(json.dumps(nasty, ensure_ascii=False))
+    assert json.loads(tamed) == nasty  # same meaning, still parses
+    assert not any(ch in tamed for ch in "\x7f\x85\u2028\u202e\ufeff")  # the raw tricks are gone
+    assert "世" in tamed and "😀" in tamed  # ordinary non-ASCII is left as itself, so the line stays short
 
 
 # --- Switches

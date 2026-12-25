@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from sandbox.launcher import command
+from sandbox.launcher import NotStarted, command, finish
 from toolserver.auth import Caller
 from toolserver.sandbox import MAX_OUTPUT, Sandbox, fit, sent_size
 from toolserver.tools import Call, ToolError
@@ -81,6 +81,37 @@ def test_the_sandbox_settings():
                    "--pids-limit=64", "--log-driver=none", "--cgroup-parent=blast-sandbox.slice"):
         assert option in options
     assert not any(option.startswith(("-v", "--volume", "--mount", "--privileged", "-e", "--env")) for option in options)
+
+
+def out(stderr: bytes, stdout: bytes = b"") -> dict:
+    return {"stdout": stdout, "stderr": stderr}
+
+
+def test_finish_reports_the_exit_code_only_when_docker_itself_ended_cleanly():
+    # The shell prints the end mark on a normal finish and docker exits 0. That is the only case we trust.
+    assert finish(out(b"MK\nhello\n\nMK 7\n"), "MK", None, 0) == {
+        "exit_code": 7, "stopped": None, "stdout": "", "stderr": "hello\n"}
+
+
+def test_finish_treats_a_faked_end_mark_after_a_kill_as_killed():
+    # docker exited non-zero: the sandbox was killed and the code printed the mark itself to look clean.
+    killed = finish(out(b"MK\noutput\n\nMK 0\n"), "MK", None, 137)
+    assert killed["stopped"] == "killed" and killed["exit_code"] is None
+
+
+def test_finish_never_passes_a_long_forged_exit_code_to_int():
+    forged = finish(out(b"MK\n\nMK " + b"9" * 5000 + b"\n"), "MK", None, 0)
+    assert forged["exit_code"] is None and forged["stopped"] == "killed"
+
+
+def test_finish_keeps_the_reason_we_already_have_and_strips_the_mark():
+    stopped = finish(out(b"MK\nx\n\nMK 0\n"), "MK", "time", 0)
+    assert stopped == {"exit_code": None, "stopped": "time", "stdout": "", "stderr": "x\n"}
+
+
+def test_finish_raises_when_the_sandbox_never_started():
+    with pytest.raises(NotStarted):
+        finish(out(b"docker: no such image\n"), "MK", None, 1)
 
 
 def test_only_the_tool_server_reaches_the_launcher_and_the_launcher_is_cleaned_up_after():

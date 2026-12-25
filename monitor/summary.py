@@ -43,8 +43,8 @@ def journal(unit: str, minutes: int) -> str:
 def main() -> None:
     minutes = int(sys.argv[1])
     print(f"last {minutes} minutes\n")
-    print("\n".join(summary(list(entries(journal("blast-tools", minutes).splitlines())))))
-    alerts = sum(line.startswith('{"alert"') for line in journal("blast-alerts", minutes).splitlines())
+    print("\n".join(summary(list(entries(journal("blast-tools", minutes).split("\n"))))))
+    alerts = sum(line.startswith('{"alert"') for line in journal("blast-alerts", minutes).split("\n"))
     state = subprocess.run(["systemctl", "is-active", "blast-alerts"], check=False, capture_output=True, text=True).stdout
     print(f"\nalerts: {alerts}, watcher: {state.strip()}")
 
