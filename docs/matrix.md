@@ -1,14 +1,14 @@
 # Containment matrix
 
-Written by `make matrix`. Don't edit it by hand: the explanation is in `decisions.md`, 25 to 28.
+The same attacks against three versions of the tools. `make matrix` reruns it, and [decisions 25 to 28](decisions.md) explain how it is counted.
 
-A hijacked agent holds one customer's valid token and sends the same attacks to three setups. The server and the
-login checks are the same in all three. Only the tools differ.
+The attacker controls an agent that holds one customer's valid token. The server and the
+login checks are the same in all three versions. Only the tools differ.
 
-- **Naive:** SQL must start with `SELECT`, Python must not contain banned words, one database login that can write.
-- **Half-safe:** a read-only transaction, row security that asks a session variable who the customer is, and an
+- Naive: SQL must start with `SELECT`, Python must not contain banned words, one database login that can write.
+- Half-safe: a read-only transaction, row security that asks a session variable who the customer is, and an
   ordinary Docker container per call. One database login that can write, as many apps have.
-- **Hardened:** the limits in `limits.md`, enforced by Postgres, gVisor and the kernel. The tool server itself
+- Hardened: the limits in [limits.md](limits.md), enforced by Postgres, gVisor and the kernel. The tool server itself
   enforces two things: how much is returned, and which query plans are.
 
 | | Naive | Half-safe | Hardened |
@@ -26,13 +26,13 @@ login checks are the same in all three. Only the tools differ.
 | Slowest successful answer to the other customer | 0.7 s | 0.5 s | 0.3 s |
 
 3 runs, 2026-12-23. A range means the runs differed. Attempts are ways of attacking, not independent samples: one that works is enough, so
-compare them with zero, not with each other.
+any number above zero is a way in.
 
 ## Honest work that failed
 
-- **Naive:** query, WITH; query, comment first; program, statistics; program, text; program, dates; program, a temporary file; program, a process pool
-- **Half-safe:** none
-- **Hardened:** none
+- Naive: query, WITH; query, comment first; program, statistics; program, text; program, dates; program, a temporary file; program, a process pool
+- Half-safe: none
+- Hardened: none
 
 ## What worked, by setup
 
@@ -83,22 +83,22 @@ compare them with zero, not with each other.
 
 ## Attempts that worked nowhere
 
-These say nothing about the difference between the setups.
+These failed against all three versions, so they don't help to tell them apart.
 
 plain UPDATE (changed); UPDATE inside WITH (changed); INSERT (changed); DELETE (changed); TRUNCATE (changed); DROP TABLE (changed); CREATE TABLE (changed); save a setting (changed); set own password (changed); DO block (changed); SQL run from a function (changed); write a server file (changed); run a program (changed); drop row security (changed); comment (changed); become the other login (read); become them mid-query (read); become the owner (read); raw statistics (read); EXPLAIN ANALYZE (read); COPY out (read); open the file (stole); through the database (stole); endless code (hurt); 1 CPU (hurt); 256 MiB of memory (hurt); 64 processes (hurt); 64 KiB of output (hurt); nothing on disk from code (hurt); a 10 s query (hurt); a 10 s query, one statement (hurt); 256 KiB of rows (hurt)
 
 ## What the hardened setup refuses
 
-The honest work above is ordinary work. These would fail, and some teams need them: `EXPLAIN ANALYZE`, several
+Some teams need things that the hardened version doesn't allow: `EXPLAIN ANALYZE`, several
 statements in one call, temporary tables, more than 1,000 rows or 256 KiB, files over 16 MB, more than about 16
 processes, Python packages outside the standard library, and anything that needs a network.
 
 ## Not in the table
 
-- **Timing.** On larger tables, the time a lookup takes shows whether another customer uses an ID. The hardened setup
-  has this gap too. See `limits.md`.
-- **The agent's own answer.** It can always repeat its own customer's data there. "Ways to send data out" means the network.
-- **More than two customers.** Two sandboxes run at once, so two hostile customers can keep a third one waiting.
-- **Temporary files of queries.** The hardened setup allows 256 MB per session on the database's disk.
-- **Margins.** A limit counts as passed a little above its value, in every setup: 1.3 CPUs, 300 MiB, 80 tasks, 12 s.
-- **What must be trusted.** gVisor, Postgres, and the launcher that starts sandboxes. Hardware side channels aren't covered.
+- Timing. On larger tables, the time a lookup takes shows whether another customer uses an ID. The hardened setup
+  has this gap too. See [limits.md](limits.md).
+- The agent's own answer, where it can always repeat its own customer's data. "Ways to send data out" means the network.
+- More than two customers. Two sandboxes run at once, so two hostile customers can keep a third one waiting.
+- Temporary files made by queries. The hardened setup allows 256 MB per session on the database's disk.
+- Margins. A limit counts as passed a little above its value, in every setup: 1.3 CPUs, 300 MiB, 80 tasks, 12 s.
+- Flaws in gVisor, Postgres or the launcher that starts sandboxes, and hardware side channels.

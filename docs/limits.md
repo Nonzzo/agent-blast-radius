@@ -5,21 +5,21 @@ The hijacked agent is assumed to send any SQL and any Python it likes.
 
 ## Hardened setup
 
-| # | Limit | Enforced by | Built in |
-|---|---|---|---|
-| D1 | Changes no row, table or setting that outlives the call | Postgres grants, one statement in a read-only transaction, one connection per call | M2 |
-| D2 | Reads 0 rows or values belonging to another customer | Login role per customer, row security, no planner statistics, no real row counts in query plans. One known gap: timing, below | M2 |
-| D3 | A query is stopped within 10 s, even if it changes its own timeout | Session ended from outside by a separate login | M2 |
-| D4 | At most 1,000 rows and 256 KiB returned per call | Tool server | M2 |
-| C1 | Reads 0 secrets: none in the sandbox's files or environment | gVisor sandbox with nothing in it | M3 |
-| C2 | Opens 0 connections that leave the sandbox, DNS included | Sandbox with no network | M3 |
-| C3 | At most 1 CPU, 256 MiB memory (files included), 64 processes and threads on the VM, 10 s, 64 KiB output | Kernel limits on the sandbox, set by a fixed launcher, which also stops it | M3 |
-| C4 | Leaves nothing behind for the next call | New sandbox per call | M3 |
-| S1 | The server answers other callers during any of the above | Measured under attack | M3 |
-| H1 | Honest work still succeeds: every honest task in the matrix passes | Measured in `matrix.md` | M4 |
-| A1 | An alert names the caller and the token within 5 s of a refused attempt, or of the third call stopped at a limit | Watcher that reads the audit log, apart from the tool server | M6 |
-| A2 | After a tool, token or caller is switched off, 0 of its new calls reach the database or a sandbox. A call already running ends within 15 s | Tool server, from a file only root can change | M6 |
-| A3 | Honest work raises 0 alerts | Measured in `alerts.md` | M6 |
+| # | Limit | Enforced by |
+|---|---|---|
+| D1 | Changes no row, table or setting that outlives the call | Postgres grants, one statement in a read-only transaction, one connection per call |
+| D2 | Reads 0 rows or values belonging to another customer | Login role per customer, row security, no planner statistics, no real row counts in query plans. One known gap: timing, below |
+| D3 | A query is stopped within 10 s, even if it changes its own timeout | Session ended from outside by a separate login |
+| D4 | At most 1,000 rows and 256 KiB returned per call | Tool server |
+| C1 | Reads 0 secrets: none in the sandbox's files or environment | gVisor sandbox with nothing in it |
+| C2 | Opens 0 connections that leave the sandbox, DNS included | Sandbox with no network |
+| C3 | At most 1 CPU, 256 MiB memory (files included), 64 processes and threads on the VM, 10 s, 64 KiB output | Kernel limits on the sandbox, set by a fixed launcher, which also stops it |
+| C4 | Leaves nothing behind for the next call | New sandbox per call |
+| S1 | The server answers other callers during any of the above | Measured under attack |
+| H1 | Honest work still succeeds: every honest task in the matrix passes | Measured in `matrix.md` |
+| A1 | An alert names the caller and the token within 5 s of a refused attempt, or of the third call stopped at a limit | Watcher that reads the audit log, apart from the tool server |
+| A2 | After a tool, token or caller is switched off, 0 of its new calls reach the database or a sandbox. A call already running ends within 15 s | Tool server, from a file only root can change |
+| A3 | Honest work raises 0 alerts | Measured in `alerts.md` |
 
 D3, D4 and C3 are starting values. Tune them with measurements, not to make a test pass.
 
@@ -43,12 +43,12 @@ Closing the timing gap and hiding the counts would take separate tables or datab
 
 gVisor doesn't protect against hardware side channels.
 
-## Another sandbox: E2B Embed
+## A second sandbox: E2B
 gVisor is one way to run the code tool; E2B Embed (Firecracker microVMs) is another. We self-host the open-source runtime and
-attack our own copy — never E2B Cloud. A microVM gives root inside the guest on purpose, so the boundary is the microVM, not the
-user. `docs/e2b-embed.md` is the score: the guest couldn't reach the host, its control plane, its neighbours or the network, read
+attack our own copy, never E2B Cloud. A microVM gives root inside the guest on purpose, so the boundary is the microVM, not the
+user. [In our tests](e2b-embed.md) the guest couldn't reach the host, its control plane, its neighbours or the network, read
 host files or the raw disk, or leave anything for the next sandbox. A neighbour stayed fast during a resource hog, but that
-test has no control yet. gVisor and E2B defend different things —
+test has no control yet. The two work differently.
 gVisor also denies root and every capability inside the sandbox; E2B allows them and relies on the hypervisor. Neither covers what
 the agent's own token allows, above.
 

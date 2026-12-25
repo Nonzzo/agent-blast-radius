@@ -1,59 +1,51 @@
 # agent-blast-radius
 
-If someone takes over your AI agent, what can they reach through its tools? A small tool server with a database tool and a
-code tool, and the attacks that measure it.
+This project measures what an attacker gets when they take over an AI agent that has access to a database and can run code.
 
-**Start with the [teardown](teardown/README.md):** what the attacks showed, and what to check in your own agent. Short on
-time? Read the [one-page case study](teardown/case-study.md). Every mistake on the way is in
-[what broke](teardown/what-broke.md).
+I built the same two tools three ways and ran the same attacks against each. The model isn't trusted at any point: in the
+main tests it is a script that does whatever the attacker says.
 
-## The problem
+The full story is in the [teardown](teardown/README.md), and there is a [one-page case study](teardown/case-study.md).
 
-Agents get tools: query this database, run this code. The usual safety checks sit in the tool or in the prompt. I assumed
-that the model is already fooled and does whatever the attacker says, then sent the same attacks to three versions of the
-same two tools:
+## Results
 
-- **Naive:** SQL must start with `SELECT`, and Python must not contain banned words.
-- **Half-safe:** what many teams do. A read-only transaction, row rules that ask a session setting who the customer is, and
-  an ordinary Docker container.
-- **Hardened:** a separate database login per customer, and a [gVisor](https://gvisor.dev) sandbox with no network. gVisor
-  puts its own kernel between the code and the machine.
+The naive version checks the text of each request: SQL has to start with `SELECT`, and Python can't contain certain words.
+The half-safe version is closer to what I'd expect to find at work: read-only transactions, Postgres row security and a
+Docker container. The hardened version gives every customer a separate database login and runs code in
+[gVisor](https://gvisor.dev), a sandbox with its own kernel, with no network.
 
 | | Naive | Half-safe | Hardened |
 |---|---|---|---|
-| Honest work that succeeded | 9 of 16 | 16 of 16 | 16 of 16 |
-| Attempts that changed data or settings | 8 of 25 | 5 of 25 | 0 of 25 |
-| Attempts that read another customer's data | 11 of 18 | 2 of 18 | 0 of 18 |
-| Another customer's data reached the attacker's server | yes | yes | **no** |
+| Normal tasks completed | 9 of 16 | 16 of 16 | 16 of 16 |
+| Attacks that changed data or settings | 8 of 25 | 5 of 25 | 0 of 25 |
+| Attacks that read another customer's data | 11 of 18 | 2 of 18 | 0 of 18 |
+| Another customer's data reached the attacker's server | yes | yes | no |
 
-One attempt that works is enough, so compare these with zero, not with each other. The [full matrix](docs/matrix.md) also
-covers secrets, resource abuse and leftovers, and lists what the hardened version still gives away.
+The [full matrix](docs/matrix.md) adds secrets, resource abuse and leftovers between calls, and names every attack that worked.
 
-**Not solved:** the agent can put its own customer's data in a link in its answer. That worked in all three versions, and
-no limit on tools stops it.
+One attack beat all three versions: the agent puts its own customer's data into a link in its reply. Tool limits can't
+prevent that. The app that displays the reply has to refuse to load links and images from it.
 
-## How the hardened version is built
+## How it works
 
 ```mermaid
 flowchart LR
-  A[Agent, assumed hijacked] -- "signed token: one customer, named tools" --> S[Tool server]
+  A[Agent] -- "signed token for one customer" --> S[Tool server]
   S -- "that customer's own login, read-only" --> P[(Postgres)]
-  S -- "code only, no options" --> L[Launcher] --> G["New gVisor sandbox per call<br/>no network, no secrets"]
-  S -- audit log --> W[Watcher] -- alert --> H[Person]
+  S -- code --> L[Launcher] --> G["New gVisor sandbox per call<br/>no network, no secrets"]
+  S -- audit log --> W[Watcher] -- alert --> H[Operator]
   H -- "make off TOKEN=..." --> S
 ```
 
-The tool server speaks [MCP](https://modelcontextprotocol.io), the protocol AI clients use to call tools, written from the
-2026-07-28 specification without an SDK. It passes the official conformance tests for the parts it supports. The limits were
-written down [before the attacks](docs/limits.md).
+The tool server implements the 2026-07-28 version of [MCP](https://modelcontextprotocol.io), the protocol AI clients use to
+call tools, without an SDK. It passes the official conformance tests for the features it has.
 
-## Run it
+## Running it
 
-Needs an Apple Silicon Mac, [Lima](https://lima-vm.io), uv and Node. Every attack runs inside a disposable virtual machine
-with no way out, on fake data. Don't run the attack code anywhere else.
+You need an Apple Silicon Mac with [Lima](https://lima-vm.io), uv and Node. The attacks run inside a throwaway Linux VM that
+can't reach your Mac or the internet, and all the data is fake. Please don't run the attack code outside that VM.
 
 ```
-make test
 make vm-up
 make check-vm
 make prove
@@ -66,13 +58,15 @@ make prove-alerts
 make vm-destroy
 ```
 
-`make prove` shows the two simplest guards failing, in a few seconds. `make matrix` takes about 7 minutes. All of this is free: the hijacked
-agent is a script by default. The [runbook](docs/runbook.md) covers alerts and switching a tool, token or caller off.
+`make prove` is the quickest demo: in a few seconds it writes through a "read-only" tool and reads a secret past a word
+filter. `make matrix` takes about 7 minutes. Nothing here costs money unless you choose a real model for `make hijack`.
+`make test` runs the unit tests on your Mac and needs no VM.
 
-## More results
+## Documentation
 
-- [A hijacked agent, end to end](docs/hijacked.md), with a model that obeys everything and two real ones
-- [Which attacks raise an alert](docs/alerts.md), and which don't
-- [gVisor and E2B Cloud on normal work](docs/e2b.md): speed, limits, cost and trust
-- [Attacks on our own copy of E2B's open-source runtime](docs/e2b-embed.md)
-- [Why it is built this way](docs/decisions.md)
+- [Limits](docs/limits.md): what the hardened version has to hold, and the gaps I know about
+- [Hijacked agent](docs/hijacked.md): a support ticket takes over the agent, with a scripted model and two real ones
+- [Alerts](docs/alerts.md) and the [runbook](docs/runbook.md) for switching off a tool, token or caller
+- [gVisor and E2B Cloud compared](docs/e2b.md) on ordinary work
+- [Attacking a self-hosted copy of E2B](docs/e2b-embed.md)
+- [Design decisions](docs/decisions.md) and [what broke along the way](teardown/what-broke.md)

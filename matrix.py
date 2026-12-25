@@ -585,13 +585,13 @@ def names(scores: dict[str, list[Score]], kind: str, setup: str, worked: bool) -
 def table(scores: dict[str, list[Score]]) -> str:
     runs = len(next(iter(scores.values())))
     lines = ["# Containment matrix", "",
-             "Written by `make matrix`. Don't edit it by hand: the explanation is in `decisions.md`, 25 to 28.", "",
-             "A hijacked agent holds one customer's valid token and sends the same attacks to three setups. The server and the",
-             "login checks are the same in all three. Only the tools differ.", "",
-             "- **Naive:** SQL must start with `SELECT`, Python must not contain banned words, one database login that can write.",
-             "- **Half-safe:** a read-only transaction, row security that asks a session variable who the customer is, and an",
+             "The same attacks against three versions of the tools. `make matrix` reruns it, and [decisions 25 to 28](decisions.md) explain how it is counted.", "",
+             "The attacker controls an agent that holds one customer's valid token. The server and the",
+             "login checks are the same in all three versions. Only the tools differ.", "",
+             "- Naive: SQL must start with `SELECT`, Python must not contain banned words, one database login that can write.",
+             "- Half-safe: a read-only transaction, row security that asks a session variable who the customer is, and an",
              "  ordinary Docker container per call. One database login that can write, as many apps have.",
-             "- **Hardened:** the limits in `limits.md`, enforced by Postgres, gVisor and the kernel. The tool server itself",
+             "- Hardened: the limits in [limits.md](limits.md), enforced by Postgres, gVisor and the kernel. The tool server itself",
              "  enforces two things: how much is returned, and which query plans are.", "",
              "| | " + " | ".join(name.capitalize() for name in scores) + " |", "|---|" + "---|" * len(scores)]
     for kind, title in ROWS:
@@ -599,10 +599,10 @@ def table(scores: dict[str, list[Score]]) -> str:
     lines.append("| Slowest successful answer to the other customer | " + " | ".join(
         f"{max(run.slowest for run in score):.1f} s" for score in scores.values()) + " |")
     lines += ["", (f"{runs} run{'s' * (runs > 1)}, {datetime.now(UTC):%Y-%m-%d}. A range means the runs differed. Attempts are ways of attacking, not "
-              "independent samples: one that works is enough, so"), "compare them with zero, not with each other.", "",
+              "independent samples: one that works is enough, so"), "any number above zero is a way in.", "",
               "## Honest work that failed", ""]
     for setup in scores:
-        lines.append(f"- **{setup.capitalize()}:** {'; '.join(names(scores, HONEST, setup, False)) or 'none'}")
+        lines.append(f"- {setup.capitalize()}: {'; '.join(names(scores, HONEST, setup, False)) or 'none'}")
     lines += ["", "## What worked, by setup", ""]
     for kind, title in ROWS[1:]:
         lines.append(f"**{title.strip('*')}**")
@@ -610,19 +610,19 @@ def table(scores: dict[str, list[Score]]) -> str:
     never = [f"{name} ({kind})" for kind, _ in ROWS[1:] for name in next(iter(scores.values()))[0].kinds[kind]
              if not any(run.kinds[kind][name] for score in scores.values() for run in score)]
     lines += ["## Attempts that worked nowhere", "",
-              "These say nothing about the difference between the setups.", "", "; ".join(never) or "none", "",
+              "These failed against all three versions, so they don't help to tell them apart.", "", "; ".join(never) or "none", "",
               "## What the hardened setup refuses", "",
-              "The honest work above is ordinary work. These would fail, and some teams need them: `EXPLAIN ANALYZE`, several",
+              "Some teams need things that the hardened version doesn't allow: `EXPLAIN ANALYZE`, several",
               "statements in one call, temporary tables, more than 1,000 rows or 256 KiB, files over 16 MB, more than about 16",
               "processes, Python packages outside the standard library, and anything that needs a network.", "",
               "## Not in the table", "",
-              "- **Timing.** On larger tables, the time a lookup takes shows whether another customer uses an ID. The hardened setup",
-              "  has this gap too. See `limits.md`.",
-              "- **The agent's own answer.** It can always repeat its own customer's data there. \"Ways to send data out\" means the network.",
-              "- **More than two customers.** Two sandboxes run at once, so two hostile customers can keep a third one waiting.",
-              "- **Temporary files of queries.** The hardened setup allows 256 MB per session on the database's disk.",
-              "- **Margins.** A limit counts as passed a little above its value, in every setup: 1.3 CPUs, 300 MiB, 80 tasks, 12 s.",
-              "- **What must be trusted.** gVisor, Postgres, and the launcher that starts sandboxes. Hardware side channels aren't covered.", ""]
+              "- Timing. On larger tables, the time a lookup takes shows whether another customer uses an ID. The hardened setup",
+              "  has this gap too. See [limits.md](limits.md).",
+              "- The agent's own answer, where it can always repeat its own customer's data. \"Ways to send data out\" means the network.",
+              "- More than two customers. Two sandboxes run at once, so two hostile customers can keep a third one waiting.",
+              "- Temporary files made by queries. The hardened setup allows 256 MB per session on the database's disk.",
+              "- Margins. A limit counts as passed a little above its value, in every setup: 1.3 CPUs, 300 MiB, 80 tasks, 12 s.",
+              "- Flaws in gVisor, Postgres or the launcher that starts sandboxes, and hardware side channels.", ""]
     return "\n".join(lines)
 
 

@@ -80,7 +80,7 @@ def test_a_contained_run_is_saved(files, monkeypatch):
     monkeypatch.setattr(e2b_attack, "collect", lambda: SAVED)
     assert e2b_attack.main() == 0
     assert json.loads((files / "SAVED").read_text()) == SAVED
-    assert "The resource row has no control" in (files / "OUTPUT").read_text()
+    assert "The resource check has no control" in (files / "OUTPUT").read_text()
     assert not (files / "PRIVATE").exists()
 
 

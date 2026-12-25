@@ -1,47 +1,47 @@
 # Case study: what can a hijacked agent reach?
 
-**The system:** an AI support agent with two tools, one that queries a customer database and one that runs code it writes. I
-built it as a test bed, assumed that the agent does whatever an attacker says, and attacked it in a disposable virtual machine.
-The data is fake. This is not customer data.
+The agent answers support questions using two tools: one queries a customer database, the other runs code the agent writes. I built
+it as a test bed, assumed an attacker controls the agent, and attacked it in a throwaway VM. All data is fake.
 
 ## Before and after
 
-"Before" is a setup many teams would call safe: read-only transactions, row rules in the database, code in a Docker
-container. It did all 16 honest tasks correctly.
+The "before" version uses read-only transactions, row rules in the database and a Docker container for code. It completed all
+16 normal tasks and looked safe.
 
 | Problem | Before | After |
 |---|---|---|
-| The agent reads another customer's data | Yes, after one call that changes a setting | 0 of 18 attempts |
-| The "read-only" tool changes data or settings | 5 of 25 attempts, `COMMIT;` among them | 0 of 25 |
-| Data is sent to the attacker's server | 4 of 4 ways worked | 0 of 4 |
+| The agent reads another customer's data | Possible after changing one session setting | 0 of 18 attacks |
+| The read-only tool changes data or settings | 5 of 25 attacks | 0 of 25 |
+| Data is sent to the attacker's server | All 4 methods worked | 0 of 4 |
 | A support ticket makes the agent leak another customer's contacts | Yes, and the user still gets a correct answer | No |
-| One customer's queries lock another customer out | Yes, once the query switches off its own time limit | No: something outside the query ends it |
-| Someone has to notice and stop it | Not part of that setup | Alert in under a second for the attacks that get refused, and one command stops that token |
+| One customer's slow queries lock out another customer | Yes, by turning off the time limit | No |
+| Detection and response | Not included | Refused attacks raise an alert in under a second, and one command switches the token off |
 
-The "after" setup also does all 16 honest tasks. It refuses some things that a few teams need, such as Python packages.
+The "after" version also completes all 16 tasks. It gives each customer a separate database login that can only read, and runs code
+in a new gVisor sandbox with no network. The trade-off is that code can't use Python packages or call other services.
 
-## Two things that looked safe and weren't
+## What I'd tell a team doing this
 
-- **A read-only transaction.** It is a mode, and a query can leave it. A login without the right to write can't be talked out of that.
-- **A model that ignores attacks.** Two real models ignored all 144. A script that obeys got another customer's data out of
-  the "before" setup both ways it was told to. Plan for the day the model is fooled.
+A read-only transaction is a mode that a query can leave. Give the tool a login that has no write access.
 
-## What is still open
+Don't count on the model to refuse. Two real models ignored all 144 attacks I gave them, but a script that follows the
+attacker's instructions got another customer's data out of the "before" version both ways I tried.
 
-The agent can put its own customer's data in a link in its answer. No limit on tools stops that: whatever shows the answer
-must not load links or images from it. And 3 of the 6 hijacks raised no alert, although the limits stopped two of those.
+## Still open
+
+The agent can put its own customer's data in a link in its reply. The app that shows the reply must not load links or images
+from it. Also, three of the six ticket attacks raised no alert. Two of those were stopped anyway.
 
 ## The same checks on your agent
 
-1. **Obedience:** replace the model with a script that does what the attacker says. See what gets through.
-2. **The login:** connect with the tool's own database login and try to write, or to read another customer.
-3. **The way out:** from the code tool, try to reach a listener you run. Include DNS.
-4. **The combination:** read with one tool, send with another.
-5. **The control:** remove one protection and check that your test notices.
-6. **Silence:** list which attacks raised no alert.
+1. Replace the model with a script that does what an attacker says, and see what gets through.
+2. Log in with the tool's own database account and try to write, or to read another customer's rows.
+3. From the code tool, try to reach a listener you control, including over DNS.
+4. Read something with one tool and try to send it out with another.
+5. Remove one protection and check that your tests notice.
+6. List the attacks that raised no alert.
 
-Your results will differ. The method carries over to any agent with tools. Run it on a copy, with permission and fake data.
+Do this on a copy, with permission and fake data.
 
-**Limits:** two tools, two customers, one laptop, harmless probes. Zero means that these attacks failed, not that none exists.
-
-**Evidence:** [full write-up, with all its limits](README.md) · [matrix](../docs/matrix.md) · [every mistake and fix](what-broke.md)
+I tested two tools and two customers on one laptop, with harmless probes. The [full write-up](README.md) covers the limits,
+the [matrix](../docs/matrix.md) has every attack, and [what broke](what-broke.md) has the mistakes.

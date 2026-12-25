@@ -14,7 +14,7 @@ is dropped, DNS included. Not `ufw`: Docker says published container ports bypas
 Rootless `runsc` doesn't start by default if it can't install its device filter, and gVisor's docs say root with the
 filter isolates devices better. Rootless Docker also loses AppArmor. Containers run as a non-root user with no
 capabilities, no network and a read-only root. The daemon stays root, so the tool server never gets access to it.
-Milestone 3 adds a small launcher with fixed settings.
+A small launcher with fixed settings starts them (19).
 
 ## 4. The first attack target copies the reference server
 The archived reference Postgres MCP server opened a read-only transaction and ran the caller's text inside it.
@@ -44,10 +44,9 @@ the 37 it requires of a server with every feature. The seventh, header validatio
 each one with its reason. Two scenarios need tools with fixed names, so they run on the same protocol code with
 diagnostic tools added. This is not full conformance, and shouldn't be described as such.
 
-## 10. Not built yet
-There is no authentication: any program on the Mac can call the server while it runs. The specification also requires rate
-limits on tool calls. Both need to know who is calling, so they come with tokens in milestone 2, before any tool that can
-reach data.
+## 10. Tokens before any tool that reaches data
+The first version had only the harmless `echo` tool and no authentication. Tokens (15) and rate limits, which the specification
+requires for tool calls, were added before the database tool.
 
 ## 11. One database login per customer, with one fixed row rule each
 The usual design has one login and a session variable that says which customer it is. Whoever can run SQL may be able
@@ -70,7 +69,7 @@ statistics on, `EXPLAIN` let one customer binary-search another's emails and IDs
 The cost is worse plans on large tables. If that matters, use separate tables per customer instead.
 
 `EXPLAIN ANALYZE` is refused for a similar reason: it counts the rows that row security hid, which shows whether another
-customer uses an ID. Matching words in the SQL would repeat milestone 0's mistake. Instead, Postgres names every plan's
+customer uses an ID. Matching words in the SQL would repeat the word filter's mistake. Instead, Postgres names every plan's
 column `QUERY PLAN`, and a result with that name is returned only for a plain `EXPLAIN SELECT ...`.
 
 ## 14. A process per query
@@ -192,7 +191,7 @@ behind, and can't starve a neighbour (the one test without a control). `e2b_atta
 `connect()` from a sandbox with internet off returns success: E2B's egress proxy terminates the handshake locally, so the tool
 can't tell contained from open. An nftables backstop in `blast-e2b` (its own table, dropping new outbound on `eth0` to anything
 but the VM's own address) does two jobs: nothing reaches the Mac or the internet even if E2B's block fails, and its drop counter is
-the far-end judge — zero packets with internet off, non-zero with it on. We judge egress by bytes returned and that counter, not
+how we judge the result: zero packets with internet off, some with it on. We judge egress by bytes returned and that counter, not
 by `connect()`.
 
 ## 36. The audit log is the telemetry
@@ -200,7 +199,7 @@ It already holds every call, who made it, how long it took and why it failed. `m
 would take memory that the 4 GiB VM needs, and add ports to defend. For more than one server, export the same fields.
 
 ## 37. Alert rules look at outcomes, never at what was sent
-A rule that searches SQL or code for bad words is the word filter from milestone 0, which one line of hex got past. The rules use the
+A rule that searches SQL or code for bad words is the word filter from `naive/`, which one line of hex got past. The rules use the
 database's refusal, the limit that stopped a call and the HTTP status. The attacker can't choose those without giving up the attack.
 One forbidden attempt is enough for an alert: none of the honest runs we recorded, real models included, made one. That is a small sample, so
 expect to raise it. Two statements in one call shared a code with typing mistakes, so the server now logs them apart.
