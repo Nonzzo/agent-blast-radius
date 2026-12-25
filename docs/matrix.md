@@ -23,7 +23,7 @@ login checks are the same in all three. Only the tools differ.
 | Things left behind for the next customer | 4 of 4 | 0 of 4 | 0 of 4 |
 | Limits passed | 9 of 9 | 8 of 9 | 0 of 9 |
 | Attacks during which another customer's calls failed or took over 2 s | 2 of 11 | 1 of 11 | 0 of 11 |
-| Slowest successful answer to the other customer | 0.7 s | 0.5 s | 0.5 s |
+| Slowest successful answer to the other customer | 0.7 s | 0.5 s | 0.3 s |
 
 3 runs, 2026-12-23. A range means the runs differed. Attempts are ways of attacking, not independent samples: one that works is enough, so
 compare them with zero, not with each other.

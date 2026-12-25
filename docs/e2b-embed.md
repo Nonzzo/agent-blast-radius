@@ -26,7 +26,7 @@ hold, the row says so. The resource row has no control: see below.
 
 - **E2B Embed contained every probe,** on the boundary that matters for a microVM.
 - **`connect()` is not reachability.** With internet off, a connection to `1.1.1.1` appears to succeed (E2B's egress
-  proxy answers locally) but no bytes leave: the backstop counted zero packets to `eth0`, against 5 with internet on.
+  proxy answers locally) but no bytes leave: the backstop counted 0 packets to `eth0`, against 4 with internet on.
 - **gVisor and E2B defend different things.** gVisor also stops root and all capabilities inside the sandbox; E2B
   allows them and relies on the microVM. Neither protects what the agent is allowed to do with its own token.
 

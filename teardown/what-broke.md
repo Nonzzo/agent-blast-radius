@@ -101,7 +101,7 @@ Append as it happens.
 
 ## Milestone 6
 - **Half of the hijacks raise no alert.** In 3 of 6 the agent reads what its token allows, or its code fails quietly inside the sandbox, which
-  the server logs as ordinary work. The limits held anyway. We publish the table instead of adding a word filter that hex gets past.
+  the server logs as ordinary work. The limits stopped two of the three anyway. We publish the table instead of adding a word filter that hex gets past.
 - **The clearest attack looked like a typo.** Postgres gives two statements in one call the same code as a syntax error. Alerting on the
   code would have fired on every typing mistake; leaving it out would have missed two more hijacks.
 - **The alert was on time and nobody saw it.** The automated proof reads the log in the VM and passed. Following the runbook by hand, the new
