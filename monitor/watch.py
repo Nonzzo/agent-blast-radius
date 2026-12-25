@@ -16,7 +16,7 @@ from datetime import datetime
 WINDOW = 300  # seconds events are counted over, and how long the same alert about the same token then stays quiet
 SAFE = re.compile(r"[A-Za-z0-9@._:-]{1,200}")  # what may go into a command that someone will paste
 
-FORBIDDEN = {"42501", "25006", "two statements", "plan refused", "unsupported"}
+FORBIDDEN = {"42501", "25006", "25001", "two statements", "plan refused", "unsupported"}
 TOO_MUCH = {"57014", "killed", "53200", "53400", "worker died"}
 
 
@@ -27,6 +27,7 @@ class Rule:
     threshold: int
     matches: Callable[[dict], bool]
     per_caller: bool = True
+    switch_off: bool = True  # False where switching off one token is the wrong fix, so the alert points to the runbook
 
 
 # Honest work met none of the first kind in any recorded run, so one is enough. See docs/decisions.md, 37.
@@ -36,12 +37,13 @@ RULES = (
     Rule("limits", "keeps being stopped for using too much time, memory or output", 3,
          lambda e: e.get("reason") in TOO_MUCH or e.get("stopped") is not None),
     Rule("flood", "sends calls faster than allowed", 3, lambda e: e.get("status") == 429),
-    Rule("busy", "keeps calling while its earlier calls still run", 20, lambda e: e.get("reason") == "busy"),
+    Rule("busy", "the customer's calls keep piling up while earlier ones still run", 20,
+         lambda e: e.get("reason") == "busy", switch_off=False),
     Rule("bad tokens", "many refused tokens: someone may be guessing or replaying them", 20,
          lambda e: e.get("status") == 401 and "caller" not in e, per_caller=False),
     Rule("defence failing", "a part that enforces the limits reported an error", 1,
          lambda e: "watchdog" in e or e.get("status") in (500, 503) or e.get("reason") in ("sandbox failed", "answer lost"),
-         per_caller=False),
+         per_caller=False, switch_off=False),
 )
 
 
@@ -84,7 +86,7 @@ class Watch:
 def alert(rule: Rule, entry: dict, count: int) -> dict:
     about = {name: entry.get(name) for name in ("caller", "customer", "token_id", "tool")} if rule.per_caller else {}
     token = str(entry.get("token_id"))
-    do = f"make off TOKEN={token}" if rule.per_caller and SAFE.fullmatch(token) else "see docs/runbook.md"
+    do = f"make off TOKEN={token}" if rule.switch_off and rule.per_caller and SAFE.fullmatch(token) else "see docs/runbook.md"
     return {"alert": 1, "time": entry["time"], "rule": rule.name, "meaning": rule.meaning, "count": count, **about, "do": do}
 
 

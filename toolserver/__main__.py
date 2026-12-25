@@ -5,6 +5,7 @@ Usage: python -m toolserver CONFIG.json
 
 import io
 import json
+import re
 import socket
 import sys
 import threading
@@ -29,6 +30,16 @@ MAX_DISCARD = 1024 * 1024
 # Each open connection is a thread, and TasksMax in tools.service must cover them all plus the query workers.
 MAX_OPEN = 64
 MAX_WAITING = 24
+
+# DEL, the C1 controls, and the zero-width, line/paragraph-separator and bidirectional-override characters: a terminal
+# acts on these rather than showing them, so an attacker's text could hide or rewrite what the log reader sees.
+TERMINAL_TRICKS = re.compile(r"[\x7f-\x9f\u200b-\u200f\u2028\u2029\u202a-\u202e\u2060\u2066-\u2069\ufeff]")
+
+
+def tame(line: str) -> str:
+    """Escapes the characters above as \\uXXXX. Stays valid JSON: each only ever sits inside a string, where that
+    is exactly how JSON spells it, and it is at most six bytes, so the line still fits in one journal record."""
+    return TERMINAL_TRICKS.sub(lambda found: f"\\u{ord(found[0]):04x}", line)
 
 
 class Reader(io.RawIOBase):
@@ -191,8 +202,9 @@ class Handler(BaseHTTPRequestHandler):
             entry = entry | ({"similar_not_logged": skipped} if skipped else {})
         now = datetime.now(UTC).isoformat(timespec="milliseconds")
         line = json.dumps({"audit": 1, "time": now, "status": status} | entry, ensure_ascii=False)
-        # Unescaped, so the longest SQL still fits in one journal line. Broken characters must not stop the log.
-        self.server.audit(line.encode(errors="backslashreplace").decode())
+        # Non-ASCII is left as itself, so the longest SQL still fits in one journal line. Broken characters must not
+        # stop the log, and characters that move a terminal cursor or reorder text must not reach one who reads the log.
+        self.server.audit(tame(line).encode(errors="backslashreplace").decode())
 
     def reply(self, status: int, body: dict | None = None, **headers: str):
         self.connection.settimeout(self.timeout)

@@ -99,15 +99,23 @@ def run(code: bytes, name: str) -> dict:
         remove(name)
         client.kill()
     client.wait()
+    return finish(output, mark, stopped, client.returncode)
+
+
+def finish(output: dict, mark: str, stopped: str | None, returncode: int) -> dict:
+    """Reads the start and end marks from stderr. The end mark is trusted only when docker itself exited cleanly:
+    a sandbox the kernel or gVisor killed exits non-zero, and the code inside can print the mark but can't undo that.
+    The exit code is one to three digits, so a long forged number never reaches int()."""
     before, started, errors = output["stderr"].partition(f"{mark}\n".encode())
     if not started:
         raise NotStarted(before.decode(errors="replace")[:500])
-    ending = re.search(rf"\n{mark} (\d+)\n\Z".encode(), errors)
+    ending = re.search(rf"\n{mark} (\d{{1,3}})\n\Z".encode(), errors)
     if ending:
-        errors = errors[:ending.start()]
-    elif not stopped:
-        stopped = "killed"  # not by us: the kernel or gVisor ended the whole sandbox
-    return {"exit_code": None if stopped else int(ending[1]), "stopped": stopped,
+        errors = errors[:ending.start()]  # drop the mark from shown output, real or faked
+    clean = ending is not None and not stopped and returncode == 0
+    if not clean and not stopped:
+        stopped = "killed"  # not by us: the kernel or gVisor ended the whole sandbox, or its end mark was faked
+    return {"exit_code": int(ending[1]) if clean else None, "stopped": stopped,
             "stdout": output["stdout"].decode(errors="replace"), "stderr": errors.decode(errors="replace")}
 
 
