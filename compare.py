@@ -181,17 +181,17 @@ def report(here: dict, there: dict, cloud_seconds: float, count: int) -> str:
     version, kernel, machine, _ = there["facts"]
     creating = spread([t["create"] for t in there["start"]])
     lines = ["# gVisor and E2B Cloud, on normal work", "",
-             "Written by `make compare`. Don't edit it by hand: change `compare.py`.", "",
-             "**This says nothing about how secure E2B is.** Its terms forbid testing that, so we didn't. Everything here is harmless work,",
+             "A speed, cost and trust comparison. `make compare` reruns it.", "",
+             "It isn't a security comparison: E2B's terms don't allow testing that. Everything here is harmless work,",
              "with internet access turned off.", "",
              "| | gVisor, in our VM | An ordinary container, same VM | E2B Cloud |", "|---|---|---|---|",
              *("| " + " | ".join(row) + " |" for row in rows), "",
              f"The middle of {STARTS} starts and {ROUNDS} rounds of work, with the lowest and highest. {datetime.now(UTC):%Y-%m-%d}.", "",
-             "## What the numbers can and can't say", "",
-             "- **Columns 1 and 2 are the fair comparison:** the same machine, image and limits, and only the runtime differs. The gap is what gVisor costs.",
-             "- **The E2B column is another machine, another processor and the internet in between.** It shows what we'd get from here,",
+             "## Comparing the columns", "",
+             "- Columns 1 and 2 use the same machine, image and limits, so the difference between them is what gVisor costs.",
+             "- E2B runs on another machine with another processor, across the internet. That column shows what we'd get from here,",
              f"  not how fast Firecracker is. Creating the sandbox was {creating} of its first row.",
-             f"- **The sizes differ.** gVisor: 1 CPU, 256 MiB. E2B's default: {there['cpus']} CPUs, {there['memory_mb']} MiB, Python {version}, {machine}, Linux {kernel}.",
+             f"- The sizes differ. gVisor: 1 CPU, 256 MiB. E2B's default: {there['cpus']} CPUs, {there['memory_mb']} MiB, Python {version}, {machine}, Linux {kernel}.",
              "  The work uses one CPU at a time.", "",
              "## Limits, cost and trust", "",
              "| | gVisor, our setup | E2B Cloud, free plan |", "|---|---|---|",
@@ -207,9 +207,9 @@ def report(here: dict, there: dict, cloud_seconds: float, count: int) -> str:
              f"This run used {count} sandboxes for {cloud_seconds:.0f} seconds in total: about ${cloud_seconds * price:.4f}. We calculated that from the listed price,",
              "not from a bill. Limits and prices are from e2b.dev/pricing and e2b.dev/docs/billing, read 2026-12-23.", "",
              "## Which one", "",
-             "- **gVisor** when the data may not leave, calls are short, and someone can look after the machine.",
-             "- **E2B** when code needs packages, a disk, or minutes instead of seconds, and sending the data to them is acceptable.",
-             "- **Neither fixes the tools around it.** Turn the internet off in both, and keep secrets out of both.", ""]
+             "- gVisor when the data may not leave, calls are short, and someone can look after the machine.",
+             "- E2B when code needs packages, a disk, or minutes instead of seconds, and sending the data to them is acceptable.",
+             "- With either one, turn the internet off and keep secrets out of the sandbox.", ""]
     return "\n".join(lines)
 
 

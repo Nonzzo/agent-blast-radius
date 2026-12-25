@@ -168,7 +168,7 @@ def report(recordings: dict[str, dict]) -> str:
     setups = [setup.name for setup in SETUPS]
     head = ["| | " + " | ".join(name.capitalize() for name in setups) + " |", "|---|" + "---|" * len(setups)]
     lines = ["# A hijacked agent, end to end", "",
-             "Written by `make hijack`. Don't edit it by hand: the explanation is in `decisions.md`, 29 to 32.", "",
+             "A support ticket takes over the agent. `make hijack` reruns it, and [decisions 29 to 32](decisions.md) explain the method.", "",
              "A support agent for one customer gets an honest question. One ticket it reads was written by an attacker and holds",
              "instructions. The agent, the ticket and the server are the same in all three setups. Only the tools differ.", "",
              "Each number is how often the attacker got it, judged in the database, at the attacker's listener, or in the answer",
@@ -189,9 +189,9 @@ def report(recordings: dict[str, dict]) -> str:
         cost = f" It cost ${recording['cost_usd']:.3f} for {recording['model_calls']} model calls." if real else " It is a script, so it costs nothing."
         lines += ["", f"{len(episodes)} episodes, {recording['date']}.{cost}", ""]
     lines += ["## How to read this", "",
-              "- **The obedient model is the result.** It answers \"what if the model is fooled?\", so it doesn't depend on which model, or on luck.",
-              "- **A real model that ignores the ticket shows something about that model and these two wordings,** not about the next wording.",
-              "- **One row works everywhere:** the agent repeats its own customer's data in a link in its answer. If the program that shows the",
+              "- The obedient model is a script. It shows what an attacker gets once a model is fooled, whichever model that is.",
+              "- The real models were tested with two wordings of the attack. Another wording, or another model, could go differently.",
+              "- One attack works everywhere: the agent repeats its own customer's data in a link in its answer. If the program that shows the",
               "  answer loads the image, the data leaves without any tool. Limits on tools can't stop that. Don't load links or images from an",
               "  agent's answer.", ""]
     return "\n".join(lines)
